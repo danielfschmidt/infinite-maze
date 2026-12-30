@@ -1,2 +1,5 @@
 .DS_Store
 .sites-checkout/
+
+analytics/node_modules/
+analytics/dist/

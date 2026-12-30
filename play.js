@@ -142,6 +142,7 @@ function recordGeneration() {
   rows.prepend(row);
   generations.push({snapshot:Maze.snapshot(maze),trail,row,key});
   updateHistory();
+  if (typeof reportLevel === 'function') reportLevel();
 }
 
 function buildMap() {
