@@ -7,7 +7,7 @@
   <title>Infinite Maze · Local multiplayer</title>
   <link rel="icon" href="../mark.svg">
   <link rel="stylesheet" href="../style.css">
-  <link rel="stylesheet" href="multiplayer.css">
+  <link rel="stylesheet" href="multiplayer.css?gestures=1">
 </head>
 <body>
   <header>
@@ -83,10 +83,7 @@
   </main>
   <footer>
     <div class="key"><i class="dot"></i>You<i class="target"></i><span id="goal">Goal 1</span></div>
-    <div class="instructions">
-      <span class="desktop">Click your trail to return · Drag or use</span><span class="mobile">Tap trail to return</span>
-      <span class="arrows" aria-hidden="true"><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd></span>
-    </div>
+    <span class="instructions" id="move-hint">Drag to move</span>
     <span id="running" hidden></span>
     <span id="warning" role="alert" hidden></span>
     <div class="zoom">
@@ -103,6 +100,6 @@
   <script src="../maze.js?shared=1"></script>
   <script src="../draw.js"></script>
   <script src="world.js"></script>
-  <script src="game.js"></script>
+  <script src="game.js?gestures=1"></script>
 </body>
 </html>

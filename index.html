@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Infinite Maze — A maze that grows as you solve it</title>
   <meta name="description" content="Explore one growing maze together. Reach the orange goal, follow shared trails and climb the level ladder.">
   <meta name="theme-color" content="#faf9f5">
@@ -29,7 +29,7 @@
   <link rel="icon" type="image/svg+xml" sizes="any" href="mark.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="multiplayer/multiplayer.css">
+  <link rel="stylesheet" href="multiplayer/multiplayer.css?gestures=1">
   <link rel="stylesheet" href="online.css">
 </head>
 <body class="joining">
@@ -88,10 +88,7 @@
   </main>
   <footer inert>
     <div class="key"><i class="dot"></i>You<i class="target"></i><span id="goal">Goal 1</span></div>
-    <div class="instructions">
-      <span class="desktop">Click your trail to return · Drag or use</span><span class="mobile">Tap trail to return</span>
-      <span class="arrows" aria-hidden="true"><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd></span>
-    </div>
+    <span class="instructions" id="move-hint">Drag to move</span>
     <span id="running" hidden></span>
     <span id="warning" role="alert" hidden></span>
     <div class="zoom">
@@ -105,6 +102,6 @@
   <script src="multiplayer/world.js"></script>
   <script src="sessions.js"></script>
   <script src="online.js"></script>
-  <script src="multiplayer/game.js"></script>
+  <script src="multiplayer/game.js?gestures=1"></script>
 </body>
 </html>

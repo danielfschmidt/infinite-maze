@@ -49,6 +49,11 @@ nav:has(#explore[aria-pressed=true]) .solver button:hover{background:#eeede8}
 #notice{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);color:white;background:#242521ee;border-radius:24px;padding:10px 17px;font-size:14px;pointer-events:none;width:max-content;max-width:95%;text-align:center}
 #notice:empty{display:none}
 #warning{color:#97360c;text-align:center}
+#move-hint{display:block;position:static;transform:none;text-align:center}
+@media(max-width:370px){
+ footer{padding-inline:8px}
+ #move-hint{font-size:11px;white-space:normal;max-width:78px}
+}
 #running{font-size:13px;text-align:center;color:#595a54}
 footer:has(#warning:not([hidden])) :is(.instructions,#running),footer:has(#running:not([hidden])) .instructions{display:none}
 dialog{width:min(365px,93vw);padding:24px}

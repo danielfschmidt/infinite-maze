@@ -19,6 +19,8 @@ const playIcons=online?null:{solve:$('solve').innerHTML,explore:$('explore').inn
 const pauseIcon='<svg viewBox="0 0 20 20" aria-hidden="true"><path stroke-width="4" d="M6 4V16M14 4V16"/></svg><span>Pause</span>';
 let game,maze,shape,player,current,transition,historyLayers;
 let width,height,dpr,view,zoom=1,drag,keyboard=false;
+const touches=new Map();
+let pinch=null;
 let held=null,lastKey=0,dirty=true,pendingKey=null,returnPreview=null;
 let saveTimer,noticeTimer,keepOldSave=false;
 let openingPulse,lastLight=0;
@@ -84,19 +86,22 @@ function zoomButtons() {
   $('minus').disabled=zoom<=1;
   $('plus').disabled=zoom>=12;
 }
-function setZoom(factor,anchor=player) {
+// Keep a point in the maze under a screen position measured from the
+// canvas centre. A pinch can move this position as well as change scale.
+function zoomTo(level,anchor,offset) {
   if(transition) return;
-  const before=zoom;
-  zoom=clamp(zoom*factor,1,12);
+  zoom=clamp(level,1,12);
   if(zoom===1) return fit();
-  if(anchor===player) {
-    view.x=anchor.x;view.y=anchor.y;
-  } else {
-    view.x=anchor.x+(view.x-anchor.x)*before/zoom;
-    view.y=anchor.y+(view.y-anchor.y)*before/zoom;
-  }
   view.s=fitted(shape).s*zoom;
+  view.x=anchor.x-offset.x/view.s;
+  view.y=anchor.y-offset.y/view.s;
   constrain();zoomButtons();dirty=true;
+}
+function setZoom(factor,anchor=player) {
+  preview(null);
+  const offset=anchor===player?{x:0,y:0}:
+    {x:(anchor.x-view.x)*view.s,y:(anchor.y-view.y)*view.s};
+  zoomTo(zoom*factor,anchor,offset);
 }
 function constrain() {
   for(const [k,len,extent] of [['x',width,shape.w],['y',height,shape.h]]) {
@@ -104,9 +109,13 @@ function constrain() {
     view[k]=clamp(view[k],shape[k]-margin,shape[k]+margin);
   }
 }
-function world(e) {
+function screenOffset(e) {
   const rect=canvas.getBoundingClientRect();
-  return {x:view.x+(e.clientX-rect.left-width/2)/view.s,y:view.y+(e.clientY-rect.top-height/2)/view.s};
+  return {x:e.clientX-rect.left-width/2,y:e.clientY-rect.top-height/2};
+}
+function world(e) {
+  const offset=screenOffset(e);
+  return {x:view.x+offset.x/view.s,y:view.y+offset.y/view.s};
 }
 function follow() {
   if(zoom<=1) return;
@@ -371,7 +380,7 @@ function movePlayer(p,now) {
         next=p.queue.shift();
       }
     } else if(p===game.active && !p.auto) {
-      if(drag && !drag.pan && drag.target==null) next=steer(drag.p);
+      if(drag && !drag.pending && !drag.pan && drag.target==null) next=steer(drag.p);
       else if((pendingKey??held)!=null && now>=lastKey) {
         next=keyboardMove(pendingKey??held);pendingKey=null;lastKey=now+128;
       }
@@ -485,7 +494,7 @@ function keyboardMove(d) {
   return Math.cos(closest.angle-d*Math.PI/4)>.46 ? closest.i : null;
 }
 window.addEventListener('keydown',e=>{
-  if(online?.blocked) return;
+  if(online?.blocked || pinch) return;
   if(e.ctrlKey||e.metaKey||e.altKey||$('confirm')?.open) return;
   if(e.key==='Escape') {
     if(openMenu) {openMenu.focus();menu()}
@@ -501,6 +510,7 @@ window.addEventListener('keydown',e=>{
   if(!Object.hasOwn(keys,e.key)||transition) return;
   e.preventDefault();
   if(e.repeat) return;
+  preview(null);
   if(game.active.auto) setAuto(false);
   keyboard=true;pressed.add(keys[e.key]);held=direction();
   pendingKey=held;lastKey=performance.now()+(maze.adj[current].length>4?64:0);
@@ -533,29 +543,57 @@ function trailTarget(at,kind) {
   }
   return nearest===p.trail.at(-1)?null:nearest;
 }
-function preview(to) {
+function preview(to,hover=false) {
+  const hint=hover && to!=null?'Click to return':'Drag to move';
+  const label=$('move-hint');
+  if(label && label.textContent!==hint) label.textContent=hint;
   if(returnPreview!==to) {returnPreview=to;dirty=true}
 }
 function release(){
   drag=held=pendingKey=null;
+  touches.clear();
+  pinch=null;
   pressed.clear();
   preview(null);
   canvas.style.cursor='';
 }
 window.addEventListener('blur',release);
+function fingers() {
+  const [a,b]=touches.values();
+  return {
+    center:{clientX:(a.clientX+b.clientX)/2,clientY:(a.clientY+b.clientY)/2},
+    span:Math.max(1,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY))
+  };
+}
 canvas.addEventListener('pointerdown',e=>{
-  if(online?.blocked || transition || e.button!==0 || !e.isPrimary) return;
+  if(online?.blocked || transition || e.button!==0) return;
+  const touch=e.pointerType==='touch';
+  if(!e.isPrimary) {
+    if(!touch || touches.size!==1) return;
+    canvas.setPointerCapture(e.pointerId);
+    touches.set(e.pointerId,e);
+    const {center,span}=fingers();
+    pinch={anchor:world(center),span,zoom};
+    drag=null;
+    game.active.step=null;
+    preview(null);
+    dirty=true;
+    return;
+  }
   if(game.active.auto) setAuto(false);
   release();canvas.focus();canvas.setPointerCapture(e.pointerId);
+  if(touch) touches.set(e.pointerId,e);
+  if(keyboard) {keyboard=false;dirty=true}
   const p=world(e);
   const target=trailTarget(p,e.pointerType);
-  drag={p,pan:zoom>1&&dist(player,p)>2.6,target,id:e.pointerId,x:e.clientX,y:e.clientY};
+  // The first touch might be the start of a pinch. Wait for an actual
+  // drag or a completed tap before committing to a direction.
+  drag={p,pan:zoom>1&&dist(player,p)>2.6,target,pending:touch,id:e.pointerId,x:e.clientX,y:e.clientY};
   if(target!=null) {
     // Defer the jump until release so a drag can still pan or steer.
     game.active.step=null;
-    keyboard=false;
     preview(target);
-  } else if(!game.active.step && !drag.pan) {
+  } else if(!touch && !game.active.step && !drag.pan) {
     const i=steer(p);if(i!=null) advance(game.active,i,performance.now());
   }
 });
@@ -563,17 +601,27 @@ function moved(e) {
   return Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>(e.pointerType==='touch'?9:5);
 }
 canvas.addEventListener('pointermove',e=>{
-  if(online?.blocked || !e.isPrimary || transition) return;
+  if(online?.blocked || transition) return;
+  if(touches.has(e.pointerId)) {
+    touches.set(e.pointerId,e);
+    if(pinch) {
+      const {center,span}=fingers();
+      zoomTo(pinch.zoom*span/pinch.span,pinch.anchor,screenOffset(center));
+      return;
+    }
+  }
+  if(!e.isPrimary || (e.pointerType==='touch' && !drag)) return;
   const p=world(e);
   if(!drag) {
     const target=trailTarget(p,e.pointerType);
-    preview(target);
+    preview(target,true);
     canvas.style.cursor=target!=null?'pointer':zoom>1 && dist(p,player)>2.6?'grab':'crosshair';
     return;
   }
   if(drag.id!==e.pointerId) return;
-  if(drag.target!=null) {
+  if(drag.pending || drag.target!=null) {
     if(!moved(e)) return;
+    drag.pending=false;
     drag.target=null;
     preview(null);
   }
@@ -583,7 +631,12 @@ canvas.addEventListener('pointermove',e=>{
     constrain();dirty=true;
   } else drag.p=p;
 });
+function endTouch(e) {
+  // After a pinch, the remaining finger cannot steer or trigger a jump.
+  if(touches.delete(e.pointerId)) pinch=null;
+}
 canvas.addEventListener('pointerup',e=>{
+  endTouch(e);
   if(drag?.id!==e.pointerId) return;
   const to=drag.target;
   if(to!=null && !moved(e) && game.returnTo(game.active,to)) {
@@ -592,15 +645,21 @@ canvas.addEventListener('pointerup',e=>{
     player=cells()[to];
     dirty=true;
     save();
+  } else if(to==null && drag.pending && !drag.pan && !game.active.step) {
+    const i=steer(world(e));
+    if(i!=null) advance(game.active,i,performance.now());
   }
   drag=null;
   preview(null);
   canvas.style.cursor='';
 });
 canvas.addEventListener('pointerleave',()=>{if(!drag) preview(null)});
-canvas.addEventListener('lostpointercapture',e=>{
+function cancelPointer(e) {
+  endTouch(e);
   if(drag?.id===e.pointerId) {drag=null;preview(null)}
-});
+}
+canvas.addEventListener('lostpointercapture',cancelPointer);
+canvas.addEventListener('pointercancel',cancelPointer);
 canvas.addEventListener('wheel',e=>{
   e.preventDefault();setZoom(Math.exp(-e.deltaY*.004),world(e));
 },{passive:false});
