@@ -335,7 +335,7 @@ function position(p,now) {
   const step=p.step;
   if(!step) return cells()[p.trail.at(-1)];
   const t=clamp((now-step.now)/step.duration,0,1);
-  return mix(step.from,step.to,p.auto?t:ease(t));
+  return mix(step.from,step.to,p.auto || (online && p!==game.active)?t:ease(t));
 }
 function finish(p,result,now) {
   const name=playerName(game.players.indexOf(p));
@@ -401,6 +401,7 @@ function movePlayer(p,now) {
   }
 }
 function tick(now) {
+  if(online?.animate(now)) dirty=true;
   if(!$('confirm')?.open) {
     if(transition) {
       const t=transition;

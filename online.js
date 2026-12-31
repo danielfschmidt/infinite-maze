@@ -6,6 +6,8 @@ const Online=(()=>{
   const random=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>b.toString(16).padStart(2,'0')).join('');
   let token,id,seq,since=0,busy=false,timer,retries=0,waiting=false,batch;
   const queue=[],indices=new Map();
+  const moving=new Set();
+  let nextPoll=1100;
   const blocked=()=>!game || waiting || queue.length>=64;
 
   function previewMaze() {
@@ -28,11 +30,76 @@ const Online=(()=>{
   }
 
   async function request(data) {
+    const frames={};
+    if(game) {
+      let count=0;
+      for(const p of game.players) if(p!==game.active && p.present) {
+        frames[p.id]=p.frame;
+        if(++count>=48) break; // Leave room in the request for our moves.
+      }
+    }
     const response=await fetch(endpoint,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',
-      body:JSON.stringify({token,since,...data}),keepalive:true,signal:AbortSignal.timeout(15000)});
+      body:JSON.stringify({token,since,frames,...data}),keepalive:true,signal:AbortSignal.timeout(15000)});
     const result=await response.json();
     if(!response.ok) throw Error(result.error);
     return result;
+  }
+
+  // Keep the last confirmed position separate from the marker being drawn.
+  // Playback never invokes movement rules, alters trails or earns progress.
+  function observe(p,peer,now) {
+    const changed=p.frame!==peer.frame || p.destination!==peer.at;
+    if(!changed) return;
+    p.frame=peer.frame;
+    p.destination=peer.at;
+    const elapsed=now-p.received;
+    p.received=now;
+    const moves=peer.moves;
+    if(!moves || p.path.length+moves.length>24) {
+      // Join, disconnect or a long network gap. Never draw a straight
+      // line through walls to catch up with an unknown path.
+      p.trail=[peer.at];
+      p.step=null;
+      p.path=[];
+      moving.delete(p);
+      dirty=true;
+      return;
+    }
+    const jump=moves.findLastIndex(i=>i<0);
+    if(jump>=0) {
+      p.trail=[-1-moves[jump]];
+      p.step=null;
+      p.path=[];
+    }
+    p.path.push(...moves.slice(jump+1));
+    // Aim to have a little motion left when the next packet arrives.
+    // Speed up a backlog without restarting an edge already in progress.
+    const remaining=p.step?Math.max(0,p.step.now+p.step.duration-now):0;
+    const interval=clamp(elapsed,140,440);
+    p.interval=elapsed>1200?interval:.65*(p.interval??interval)+.35*interval;
+    const budget=p.interval+210-remaining;
+    p.pace=clamp(budget/Math.max(1,p.path.length),40,150);
+    moving.add(p);
+    dirty=true;
+  }
+
+  function animate(now) {
+    if(!moving.size) return false;
+    for(const p of moving) {
+      if(!p.step && p.path.length) advanceRemote(p,now);
+      while(p.step && now>=p.step.now+p.step.duration) {
+        const start=p.step.now+p.step.duration;
+        p.trail[0]=p.step.i;
+        p.step=null;
+        if(p.path.length) advanceRemote(p,start);
+      }
+      if(!p.step) moving.delete(p);
+    }
+    return true;
+  }
+  function advanceRemote(p,now) {
+    const i=p.path.shift();
+    p.step={i,from:cells()[p.trail[0]],to:cells()[i],now,duration:p.pace};
   }
 
   // Only successful routes are public. Replaying them in commit order
@@ -43,10 +110,12 @@ const Online=(()=>{
     const oldLevel=me.completed.length;
     if(joining) game.players=[];
     let changed=false,last;
+    const now=performance.now();
+    nextPoll=1100;
     for(const peer of data.players) {
       let p=game.players[indices.get(peer.id)];
       if(!p) {
-        p=peer.id===id?me:{completed:[],trail:[],queue:[]};
+        p=peer.id===id?me:{completed:[],trail:[],queue:[],path:[]};
         p.id=peer.id;
         p.name=peer.name;
         indices.set(p.id,game.players.length);
@@ -56,9 +125,9 @@ const Online=(()=>{
       const present=peer.at!=null;
       if(p.present!==present) changed=true;
       p.present=present;
-      if(p!==me && p.trail[0]!==peer.at) {
-        p.trail=[peer.at];
-        dirty=true;
+      if(p!==me) {
+        observe(p,peer,now);
+        if(present) nextPoll=Math.min(nextPoll,now-p.received<1600?240:600);
       }
     }
     game.index=indices.get(id);
@@ -126,13 +195,13 @@ const Online=(()=>{
       warn('Reconnecting…');
     } finally {
       busy=false;
-      schedule(retries ? Math.min(10000,500*2**retries) : queue.length?0:1100);
+      schedule(retries ? Math.min(10000,500*2**retries) : queue.length?0:nextPoll);
     }
   }
   function enqueue(action) {
     queue.push(action);
     if(blocked()) release();
-    if(!busy&&!retries) schedule(blocked()?0:Math.max(0,180-queue.length*40));
+    if(!busy&&!retries && (queue.length===1 || blocked())) schedule(blocked()?0:120);
   }
 
   function start() {
@@ -193,10 +262,10 @@ const Online=(()=>{
       window.addEventListener('online',sync);
       document.addEventListener('visibilitychange',sync);
       window.addEventListener('pagehide',sync);
-      schedule(900);
+      schedule(nextPoll);
     };
   }
-  return {start,get blocked(){return blocked()},
+  return {start,animate,get blocked(){return blocked()},
     move(to) {
       waiting=game.step(game.active,to);
       enqueue(to);

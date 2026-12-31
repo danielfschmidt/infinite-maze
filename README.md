@@ -6,13 +6,15 @@ Drag your dot toward the orange goal. Pinch to zoom and move both fingers togeth
 
 Use the **Auto-explore** compass to try paths, follow shared clues and backtrack without knowing the solution. It continues across levels. Press **Pause**, touch the maze or use an arrow key to take over. Auto-solve is only available in the local playtest and solo game.
 
-[Play Infinite Maze](https://infinite-maze.danielfschmidt.com/). Choose a public nickname to enter at Level 1. Your browser stores a random key that lets you resume as that player. Keep this browser’s site data. There is no name-only login or account recovery. Others can see your name, level, recent position and completed routes. Only you can see your unfinished trail and backtrack along it.
+[Play Infinite Maze](https://infinite-maze.danielfschmidt.com/). Choose a public nickname to enter at Level 1. Your browser stores a random key that lets you resume as that player. Keep this browser’s site data. There is no name-only login or account recovery. Others can see your name, level, recent movements and completed routes. Only you can see your unfinished trail and backtrack along it.
 
 Everyone follows the same goals. The first player through a level expands the world for everyone. The ladder is read-only. Open the game in two browser profiles to try this out. A player fades from the ladder and disappears from the map after about 20 seconds without a check-in. Their level and discoveries stay on the ladder.
 
+Other players’ dots follow their actual moves between updates. The server keeps a rolling buffer of up to eight accepted batches per player. Only moves from the last two seconds are available for animation. Trail jumps stay instant, and the game resynchronizes directly to the latest position after a longer gap.
+
 The server accepts only adjacent steps and returns along your own explored passages. The first accepted completion at each level determines the next maze. All clients replay the ordered solutions to reproduce the geometry and gold. Moves are batched and retried, with a sequence number to prevent double counting. Unsent moves can be lost if you close the tab offline. The server validates the route but does not distinguish a human from a scripted player.
 
-For a disposable local server, run `npm install` and `npm run dev` in `analytics` and visit http://127.0.0.1:4180/. It uses in-memory Postgres and clears when the process stops. Run `npm run test:play` there to check permissions, retries and simultaneous finishes. For a fresh deployment, apply `play.sql` and then `solutions.sql` once, run `npm run build:play`, and deploy `dist/play/index.mjs` to the Node 24 Neon Function `mazeplay`. Keep the seed and generator compatible with recorded solutions. GitHub Pages serves the frontend separately.
+For a disposable local server, run `npm install` and `npm run dev` in `analytics` and visit http://127.0.0.1:4180/. It uses in-memory Postgres and clears when the process stops. Run `npm run test:play` there to check permissions, retries and simultaneous finishes. For a fresh deployment, apply `play.sql`, `solutions.sql` and `motion.sql` once in that order, run `npm run build:play`, and deploy `dist/play/index.mjs` to the Node 24 Neon Function `mazeplay`. Keep the seed and generator compatible with recorded solutions. GitHub Pages serves the frontend separately.
 
 ## Local multiplayer playtest
 

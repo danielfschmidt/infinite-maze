@@ -6,6 +6,13 @@ import World from '../multiplayer/world.js';
 
 const seed=451205, aspect=1.32;
 const site='https://infinite-maze.danielfschmidt.com';
+const motionWindow=2000;
+
+// Keep only a few recent batches of accepted positions, independent of
+// personal exploration marks. Negative steps are instantaneous rewinds.
+function recent(motion,now) {
+  return (motion??[]).filter(([time])=>now-time<motionWindow);
+}
 
 function limiter(capacity,period) {
   let credits=capacity,last=Date.now();
@@ -51,10 +58,11 @@ export function handler(connect,origin=site) {
     // Return only the caller's private trail. Public dots expire when a
     // browser stops checking in. The ladder survives disconnections.
     const from=Math.min(since,revision);
-    const [row]=await sql`SELECT p.id,p.seq,p.batch,p.solved,p.trail,p.explored,p.nickname,
+    const [row]=await sql`SELECT p.id,p.seq,p.batch,p.solved,p.trail,p.explored,p.nickname,p.motion,
       p.seen_at < now()-interval '8 seconds' AS heartbeat,
       (SELECT json_agg(json_build_object('id',id,'name',nickname,'solved',solved,
-        'at',CASE WHEN seen_at > now()-interval '20 seconds' THEN trail->-1 END) ORDER BY id)
+        'at',CASE WHEN seen_at > now()-interval '20 seconds' THEN trail->-1 END,
+        'frame',seq,'motion',CASE WHEN seen_at > now()-interval '2 seconds' THEN motion END) ORDER BY id)
         FROM public.maze_players) AS roster,
       (SELECT coalesce(json_agg(s ORDER BY revision),'[]') FROM public.maze_solutions s
         WHERE revision > ${from}) AS events
@@ -74,6 +82,22 @@ export function handler(connect,origin=site) {
     }
     const self=row.roster.find(p=>p.id===row.id);
     self.at=row.trail.at(-1);
+    const now=Date.now();
+    for(const peer of row.roster) {
+      const samples=peer.motion;
+      delete peer.motion;
+      if(!input.frames || peer===self || peer.at==null) {
+        delete peer.frame;
+        continue;
+      }
+      // A new observer starts at the current dot. Only send intervening
+      // positions when we have the entire gap since their previous poll.
+      const last=input.frames[peer.id];
+      if(name!==undefined || !Number.isInteger(last) || last>=peer.frame) continue;
+      const gap=peer.frame-last;
+      const available=recent(samples,now);
+      if(gap<=available.length) peer.moves=available.slice(-gap).flatMap(([,steps])=>steps);
+    }
     const result={id:row.id,seq:row.seq,players:row.roster,events:row.events.slice(since-from)};
     if(name!==undefined) Object.assign(result,{seed,aspect});
     const restore=()=>{result.state={trail:row.trail,explored:row.explored}};
@@ -97,16 +121,17 @@ export function handler(connect,origin=site) {
       const tip=p.trail.at(-1);
       const trail=JSON.stringify(solved?[tip]:p.trail);
       const explored=JSON.stringify(solved?[]:[...p.explored]);
+      const motion=JSON.stringify([...recent(row.motion,now).slice(-7),[now,moves]]);
       // A successful walk and its level update commit together. Two
       // simultaneous finishes racing for revision N cannot both claim it.
       const written=solved ? await sql`WITH moved AS (
           UPDATE public.maze_players SET seq=seq+1,batch=${batch},solved=solved+1,
-            trail=${trail}::jsonb,explored='[]',seen_at=now()
+            trail=${trail}::jsonb,explored='[]',motion=${motion}::jsonb,seen_at=now()
           WHERE id=${row.id} AND seq=${seq} RETURNING id,solved)
         INSERT INTO public.maze_solutions(revision,player,level,route)
           SELECT ${end+1},id,solved,${JSON.stringify(p.trail)}::jsonb FROM moved RETURNING player`
         : await sql`UPDATE public.maze_players SET seq=seq+1,batch=${batch},seen_at=now(),
-            trail=${trail}::jsonb,explored=${explored}::jsonb
+            trail=${trail}::jsonb,explored=${explored}::jsonb,motion=${motion}::jsonb
           WHERE id=${row.id} AND seq=${seq} RETURNING id`;
       if(!written.length) return null;
       result.seq++;
@@ -117,7 +142,8 @@ export function handler(connect,origin=site) {
       }
     }
     if(row.heartbeat && result.seq===row.seq)
-      await sql`UPDATE public.maze_players SET seen_at=now() WHERE id=${row.id}`;
+      await sql`UPDATE public.maze_players SET seen_at=now(),motion=NULL
+        WHERE id=${row.id} AND seq=${row.seq}`;
     return reply(result);
   }
 
