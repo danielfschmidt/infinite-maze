@@ -30,7 +30,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="multiplayer/multiplayer.css?gestures=1">
-  <link rel="stylesheet" href="online.css">
+  <link rel="stylesheet" href="online.css?explore=1">
 </head>
 <body class="joining">
   <section id="welcome" aria-labelledby="welcome-title">
@@ -60,6 +60,10 @@
       </button>
       <button id="stats" aria-controls="stats-panel" aria-expanded="false" title="Stats" aria-label="Stats">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path stroke-width="2.7" d="M5 19v-6M12 19V5M19 19V9"/></svg>
+      </button>
+      <button id="explore" aria-pressed="false" title="Auto-explore">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M16.8 7.2 14 14l-6.8 2.8L10 10Z"/></svg>
+        <span>Auto-explore</span>
       </button>
     </nav>
     <section id="levels" class="panel" hidden aria-label="Level ladder">
@@ -101,7 +105,7 @@
   <script src="draw.js"></script>
   <script src="multiplayer/world.js"></script>
   <script src="sessions.js"></script>
-  <script src="online.js"></script>
-  <script src="multiplayer/game.js?gestures=1"></script>
+  <script src="online.js?explore=1"></script>
+  <script src="multiplayer/game.js?explore=1"></script>
 </body>
 </html>

@@ -4,6 +4,8 @@
 
 Drag your dot toward the orange goal. Pinch to zoom and move both fingers together to pan. While zoomed in, you can also pan by dragging away from your dot. Click or tap your trail to return to a spot you visited this level. The arrow keys still work and reveal direction hints when you use them.
 
+Use the **Auto-explore** compass to try paths, follow shared clues and backtrack without knowing the solution. It continues across levels. Press **Pause**, touch the maze or use an arrow key to take over. Auto-solve is only available in the local playtest and solo game.
+
 [Play Infinite Maze](https://infinite-maze.danielfschmidt.com/). Choose a public nickname to enter at Level 1. Your browser stores a random key that lets you resume as that player. Keep this browser’s site data. There is no name-only login or account recovery. Others can see your name, level, recent position and completed routes. Only you can see your unfinished trail and backtrack along it.
 
 Everyone follows the same goals. The first player through a level expands the world for everyone. The ladder is read-only. Open the game in two browser profiles to try this out. A player fades from the ladder and disappears from the map after about 20 seconds without a check-in. Their level and discoveries stay on the ladder.

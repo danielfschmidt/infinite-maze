@@ -17,6 +17,15 @@
 #players{min-width:0}
 #name{overflow:hidden;text-overflow:ellipsis}
 #level,.dot{flex:none}
+nav{min-width:0}
+#explore,#stats,#ladder{flex:none}
+@media(min-width:375px) and (max-width:885px){
+  #explore{min-width:126px}
+  #explore span{position:static;clip-path:none;width:auto;height:auto}
+}
+@media(max-width:374px){
+  #explore{width:36px;min-width:36px;height:36px;padding:0}
+}
 #levels{right:clamp(20px,3.2vw,70px);left:auto}
 .rung .person{max-width:100%;height:auto;min-height:32px;overflow-wrap:anywhere}
 .rung .away{opacity:.55}

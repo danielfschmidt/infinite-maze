@@ -15,7 +15,8 @@ const playerName=i=>{
 };
 const tint=i=>Art.traceColor(online ? game.players[i].id : i+1);
 const cells=()=>game.field.cells;
-const playIcons=online?null:{solve:$('solve').innerHTML,explore:$('explore').innerHTML};
+const autoModes=online?['explore']:['explore','solve'];
+const playIcons=Object.fromEntries(autoModes.map(mode=>[mode,$(mode).innerHTML]));
 const pauseIcon='<svg viewBox="0 0 20 20" aria-hidden="true"><path stroke-width="4" d="M6 4V16M14 4V16"/></svg><span>Pause</span>';
 let game,maze,shape,player,current,transition,historyLayers;
 let width,height,dpr,view,zoom=1,drag,keyboard=false;
@@ -228,7 +229,7 @@ function refresh() {
   $('level').textContent='Level '+(p.completed.length+1);
   $('goal').textContent='Goal '+(p.completed.length+1);
   $('traffic').checked=game.showTraffic;
-  if(!online) for(const mode of ['solve','explore']) {
+  for(const mode of autoModes) {
     const active=p.auto && p.mode===mode;
     const button=$(mode);
     button.innerHTML=active?pauseIcon:playIcons[mode];
@@ -286,7 +287,7 @@ $('traffic').onchange=()=>{
 };
 $('openings').onchange=()=>dirty=true;
 function setAuto(value,mode=game.active.mode) {
-  if(online) return;
+  if(value && !autoModes.includes(mode)) return;
   const p=game.active;
   release();
   keyboard=false;
@@ -299,11 +300,11 @@ function setAuto(value,mode=game.active.mode) {
   refresh();
   saveSoon();
 }
+for(const mode of autoModes) $(mode).onclick=()=>{
+  menu();
+  setAuto(!game.active.auto || game.active.mode!==mode,mode);
+};
 if(!online) {
-  for(const mode of ['explore','solve']) $(mode).onclick=()=>{
-    menu();
-    setAuto(!game.active.auto || game.active.mode!==mode,mode);
-  };
   $('pause-all').onclick=()=>{
     for(const p of game.players) if(p.auto) {
       p.auto=false;

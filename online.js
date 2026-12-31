@@ -79,11 +79,18 @@ const Online=(()=>{
       me.trail=data.state.trail;
       me.explored=new Set(data.state.explored);
       me.seen=new Set(me.trail);
+      // Resume the explorer with knowledge of this player's detours too.
+      for(const edge of me.explored) {
+        const {p,q}=game.field.edges[edge];
+        me.seen.add(p.i);
+        me.seen.add(q.i);
+      }
     }
     if(joining) return;
     if(data.conflict) {
       queue.length=0;
       waiting=false;
+      me.auto=false;
       select(game.index);
       announce('Restored your latest saved position');
     } else if(me.completed.length>oldLevel) {
