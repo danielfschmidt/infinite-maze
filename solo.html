@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+  <title>Infinite Maze — A maze that grows as you solve it</title>
+  <meta name="description" content="Reach the orange goal and the maze grows. Walls shift, new paths open, and a dead end you passed earlier might be the only way forward.">
+  <meta name="theme-color" content="#faf9f5">
+  <link rel="canonical" href="https://infinite-maze.danielfschmidt.com/">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Infinite Maze">
+  <meta property="og:url" content="https://infinite-maze.danielfschmidt.com/">
+  <meta property="og:title" content="Infinite Maze — A maze that grows as you solve it">
+  <meta property="og:description" content="Reach the orange goal and the maze grows. Walls shift, new paths open, and a dead end you passed earlier might be the only way forward.">
+  <meta property="og:image" content="https://infinite-maze.danielfschmidt.com/infinite-maze.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A blue trail winds around the Infinite Maze logo through curved black walls. The orange goal sits across the maze.">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Infinite Maze — A maze that grows as you solve it">
+  <meta name="twitter:description" content="Reach the orange goal and the maze grows. Walls shift, new paths open, and a dead end you passed earlier might be the only way forward.">
+  <meta name="twitter:image" content="https://infinite-maze.danielfschmidt.com/infinite-maze.png">
+  <meta name="twitter:image:alt" content="A blue trail winds around the Infinite Maze logo through curved black walls. The orange goal sits across the maze.">
+
+  <link rel="icon" type="image/png" sizes="48x48" href="favicon.png">
+  <link rel="icon" type="image/svg+xml" sizes="any" href="mark.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <div class="title">
+      <img src="mark.svg" width="39" height="36" alt="">
+      <h1>Infinite Maze</h1>
+      <div class="generation" role="group" aria-label="Maze history">
+        <button id="previous" aria-label="Previous maze" title="Previous maze" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+        </button>
+        <span aria-live="polite" aria-atomic="true">Generation <span id="number">01</span></span>
+        <button id="next" aria-label="Next maze" title="Next maze" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+        </button>
+      </div>
+    </div>
+    <nav>
+      <button id="stats" aria-label="Stats" title="Stats" aria-expanded="false" aria-controls="stats-panel">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path stroke-width="2.7" d="M5 19v-6M12 19V5M19 19V9"/></svg>
+        <span>Stats</span>
+      </button>
+      <button id="reset" aria-label="New maze" title="New maze">
+        <svg viewBox="0 0 24 24"><path d="M3.5 10A8.6 8.6 0 1 1 5 17M3.5 4.5V10H9"/></svg>
+        <span>New maze</span>
+      </button>
+      <button id="solve">
+        <svg viewBox="0 0 20 20"><path fill="currentColor" stroke="none" d="M4 3.8Q4 1.9 5.8 2.8L17 9Q18.6 10 17 11L5.8 17.2Q4 18.1 4 16.2Z"/></svg>
+        <span>Auto-solve</span>
+      </button>
+    </nav>
+    <section id="stats-panel" hidden aria-labelledby="stats-title">
+      <div class="stats-heading">
+        <h2 id="stats-title">Maze stats</h2>
+        <button id="close-stats" aria-label="Close stats">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div class="stats-scroll">
+        <table aria-label="Maze stats by generation">
+          <thead><tr><th scope="col">Generation</th><th scope="col">Dead ends</th><th scope="col">Junctions</th><th scope="col">Loops</th></tr></thead>
+          <tbody id="stats-rows"></tbody>
+        </table>
+      </div>
+      <label class="trail-option"><input type="checkbox" id="all-trails" autocomplete="off"> Show all trails in color</label>
+      <p>Dead ends have one exit. Junctions have three or more. Loops count independent circuits.<span id="trace-hint" hidden>Select an earlier generation’s color to highlight its trail.</span></p>
+    </section>
+  </header>
+  <main>
+    <canvas id="map" tabindex="0" aria-label="Maze. Drag the solid dot or use the arrow keys to reach the orange goal."></canvas>
+  </main>
+  <footer>
+    <div class="key"><i class="dot"></i>You<i class="target"></i>Goal</div>
+    <div class="instructions">
+      <span class="desktop">Drag to move or use</span><span class="mobile">Drag to move</span>
+      <span class="arrows" aria-hidden="true">
+        <kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd>
+      </span>
+    </div>
+    <button id="clear-trace" aria-label="Clear trail highlight" hidden>
+      <span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+    <div class="zoom">
+      <button id="minus" title="Zoom out" aria-label="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12H19"/></svg></button>
+      <button id="fit" title="Fit maze" aria-label="Fit maze"><svg viewBox="0 0 24 24"><path d="M4 9V4H9M15 4H20V9M20 15V20H15M9 20H4V15"/></svg></button>
+      <button id="plus" title="Zoom in" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M5 12H19M12 5V19"/></svg></button>
+    </div>
+  </footer>
+  <script src="maze.js"></script>
+  <script src="draw.js"></script>
+  <script src="sessions.js"></script>
+  <script src="play.js?v=2"></script>
+</body>
+</html>

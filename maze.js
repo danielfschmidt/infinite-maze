@@ -147,12 +147,12 @@ const Maze = (() => {
     }
   }
 
-  function search(adj, start) {
-    const parent=new Int32Array(adj.length).fill(-1), d=new Int32Array(adj.length);
+  function search(adj, start, size=adj.length) {
+    const parent=new Int32Array(size).fill(-1), d=new Int32Array(size);
     const order=[start]; parent[start]=start;
     for(let k=0;k<order.length;k++) {
       const p=order[k];
-      for(const q of adj[p]) if(parent[q]===-1) {
+      for(const q of adj[p]) if(q<size && parent[q]===-1) {
         parent[q]=p; d[q]=d[p]+1; order.push(q);
       }
     }
@@ -164,14 +164,16 @@ const Maze = (() => {
     return route.reverse();
   }
 
-  function carve(field, prev, start, roll) {
+  function carve(field, prev, start, roll, permanent=false) {
     const {cells,edges}=field, n=cells.length, old=prev?.adj.length||0;
     const adj=Array.from({length:n},()=>[]), open=new Set();
     const join=e=>{
       const i=e.p.i, j=e.q.i;
       adj[i].push(j); adj[j].push(i); open.add(e.id);
     };
-    const eligible=edges.filter(e=>e.q.built);
+    // A multiplayer expansion carves only the new rim. Interior shortcuts
+    // are checked against earlier levels separately before growing the field.
+    const eligible=edges.filter(e=>e.q.built && (!permanent || e.q.i>=old));
     if(!prev) {
       // A winding depth-first trunk, periodically sprouting side branches.
       const stack=[start], seen=new Set(stack);
@@ -204,6 +206,10 @@ const Maze = (() => {
         while(parent[i]!==i) {parent[i]=parent[parent[i]]; i=parent[i]}
         return i;
       }
+      if(permanent) {
+        for(const id of prev.open) join(edges[id]);
+        parent.fill(0,0,old);
+      }
       const frontier=new Set();
       for(const {p,q} of eligible) if(p.i<old && q.i>=old) frontier.add(p.i);
       const pool=[];
@@ -214,6 +220,7 @@ const Maze = (() => {
           join(e); parent[root(a)]=root(b);
         } else {
           const score=roll()+(e.width<.38?2:0)+.8*Math.max(0,.61-e.width)+(was ? .85 : 0)
+            +(permanent && a<old ? .38 : 0)
             -(a<old && prev.adj[a].length===1 ? .08:0);
           pool.push({score,e});
         }
@@ -230,7 +237,7 @@ const Maze = (() => {
     }
     // Only braid passages separated by a substantial detour. Opening two
     // neighboring cells that already meet round the corner adds little.
-    let needed=Math.ceil(n/64)-(open.size-n+1);
+    let needed=permanent ? Math.ceil((n-old)/95) : Math.ceil(n/64)-(open.size-n+1);
     const mark=new Int32Array(n), depth=new Int32Array(n);
     for(let t=1;t<4*n && needed>0;t++) {
       const e=eligible[Math.floor(roll()*eligible.length)];
@@ -378,7 +385,7 @@ const Maze = (() => {
     return {...metadata,adj,open:new Set(passages),trail:new Set(metadata.route)};
   }
 
-  function generate(field,prev=null) {
+  function generate(field,prev=null,reservedGoals=null,horizons=null) {
     const generation=(prev?.generation||0)+1;
     field.grow(generation);
     const {cells,roll}=field, n=cells.length;
@@ -387,19 +394,28 @@ const Maze = (() => {
     const floor=minimumSteps(n);
     let best;
     const trials=Math.max(6,Math.min(22,Math.ceil(22000/n)));
-    // Retrying a carve is preferable to letting a loop create a shortcut.
-    // No relaxed minimum or distance-based fallback.
+    // With fixed passages it may be impossible to reach the usual distance
+    // from a central goal. Prefer the full floor, then the longest available
+    // routes, rather than retrying forever on the same permanent interior.
+    const permanent=!!(prev && horizons);
+    const inner=permanent ? horizons[Math.floor((horizons.length-1)/2)] : 0;
+    const aimInside=permanent && roll()<.4;
     for(let attempt=0;attempt<trials || !best;attempt++) {
-      const graph=carve(field,prev,start,roll);
+      const graph=carve(field,prev,start,roll,permanent);
       const {order,d,parent}=search(graph.adj,start);
       if(order.length!==n) throw Error('Disconnected field');
+      const fallback=permanent && !best && attempt===trials-1;
       const goals=[];
       for(const i of order) {
-        if(d[i]<floor || plan.recent.includes(i)) continue;
+        if((d[i]<floor && !fallback) || plan.recent.includes(i) || reservedGoals?.has(i)) continue;
         const gap=dist(cells[i],cells[start])/plan.diag;
         if(gap<.055) continue;
         let rank=-Math.abs(gap-plan.gap)*190 + Math.min(1,d[i]/(floor*1.55))*24
           + (graph.adj[i].length===1?5:0)+roll()*5;
+        if(permanent) {
+          if(aimInside ? i<inner : i>=prev.adj.length) rank+=aimInside?150:65;
+          if(d[i]<floor) rank-=1000+(floor-d[i])*14;
+        }
         for(let k=0;k<plan.recent.length;k++) {
           const distance=dist(cells[i],cells[plan.recent[k]])/plan.diag;
           rank-=Math.max(0,(k===0 ? .29 : .14)-distance)*(k===0?220:85);
@@ -414,7 +430,16 @@ const Maze = (() => {
         if(choices.some(c=>dist(cells[i],cells[c.goal])<2.25)) continue;
         const route=path(parent,i);
         const motion=movement(cells,route,plan);
-        choices.push({goal:i,route,motion,score:rank+motion.score});
+        let score=rank+motion.score;
+        if(permanent) {
+          let deep=0,core=0;
+          for(const id of route) {
+            if(id<inner) deep++;
+            if(id<horizons[0]) core++;
+          }
+          score+=Math.min(1,deep/30)*90+Math.min(1,core/18)*48;
+        }
+        choices.push({goal:i,route,motion,score});
         if(choices.length===16) break;
       }
       choices.sort((a,b)=>b.score-a.score);
@@ -422,6 +447,7 @@ const Maze = (() => {
         const {goal,route,motion,score}=candidate;
         const detail=assess(field,graph,route,prev);
         const stats={...detail,...motion,score:score+detail.score};
+        if(permanent && detail.inside<12) stats.score-=500;
         if(!best||stats.score>best.stats.score)
           best={...graph,route,stats,generation,start,goal,recent:plan.recent,trail:new Set(route)};
       }

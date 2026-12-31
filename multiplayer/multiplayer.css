@@ -1,0 +1,120 @@
+[hidden]{display:none!important}
+.title{white-space:nowrap}
+.generation{padding-left:20px;gap:5px}
+#players{padding:0 12px 0 15px;white-space:nowrap}
+#players svg,#options svg{width:15px}
+#level{color:#656660;border-left:1px solid var(--line);padding-left:10px;font-weight:400}
+#stats,#reset{width:41px;padding:0}
+nav button[aria-expanded=true],nav button[aria-expanded=true]:hover{background:#edece5;color:var(--ink);border-color:#cecec6}
+.solver{display:flex}
+#explore{min-width:146px}
+#explore[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:white}
+nav:has(#explore[aria-pressed=true]) .solver button{color:var(--ink);background:transparent;border:1px solid var(--line)}
+nav:has(#explore[aria-pressed=true]) #solve{border-right:0}
+nav:has(#explore[aria-pressed=true]) .solver button:hover{background:#eeede8}
+#solve,#options{background:var(--ink);color:white;border:none}
+#solve{border-radius:25px 0 0 25px;min-width:125px;padding-right:12px}
+#options{border-left:1px solid #ffffff40;border-radius:0 25px 25px 0;padding:0 11px 0 8px}
+#solve:hover,#options:hover,#options[aria-expanded=true]{background:#42433f}
+.panel,#stats-panel,dialog{background:var(--paper);color:var(--ink);border-radius:18px;border:1px solid var(--line);box-shadow:0 12px 38px #24252124;padding:16px 18px}
+.panel,#stats-panel{position:absolute;right:clamp(20px,3.2vw,70px);top:calc(50% + 28px);width:min(355px,calc(100vw - 24px));max-height:calc(100dvh - 105px);display:flex;flex-direction:column;overflow:auto}
+#roster{right:calc(clamp(20px,3.2vw,70px) + 520px);width:min(300px,calc(100vw - 24px))}
+#levels{right:calc(clamp(20px,3.2vw,70px) + 340px)}
+#settings{width:min(320px,calc(100vw - 24px))}
+#stats-panel{width:min(400px,calc(100vw - 24px))}
+.wear{height:8px;width:64px;border-radius:8px;background:linear-gradient(90deg,#f1ead9,#e9d9b7,#dcc18a);filter:blur(1px)}
+.close{font:23px Arial;color:#686963;border:0;padding:0;width:30px;height:30px;margin-right:-5px}
+.scroll{overflow:auto;overscroll-behavior:contain;max-height:55dvh;min-height:56px}
+.panel p,dialog p,#summary,.person small,.rung small{font-size:13px;line-height:1.45;color:#686963;margin:12px 0 0}
+.person{padding:0 10px;gap:8px;width:100%;justify-content:flex-start;border-radius:10px;border:1px solid transparent;height:43px}
+.person small{margin:0 0 0 auto}
+.person[aria-current=true]{background:color-mix(in srgb,var(--player) 8%,var(--paper));border-color:color-mix(in srgb,var(--player) 32%,var(--paper))}
+.person .dot{width:11px;height:11px}
+.run{font-size:10px;color:#54554e;letter-spacing:.4px;text-transform:uppercase;font-weight:600}
+#list{display:flex;flex-direction:column;gap:3px}
+#list .person{flex:none}
+#add,#pause-all{margin-top:14px;min-height:38px}
+#summary{margin:0 0 10px}
+.rung{position:relative;display:flex;align-items:center;gap:6px;min-height:57px;padding:8px 0 8px 23px}
+.rung::before,.rung::after{content:"";position:absolute;left:6px;height:100%;width:2px;background:#d9d8cf}
+.rung:first-child::before{height:50%;bottom:0}
+.rung:last-child::before{height:50%;top:0}
+.rung:only-child::before{display:none}
+.rung::after{height:8px;width:8px;left:1px;border-radius:50%;background:var(--ink);border:2px solid var(--paper)}
+.rung:first-child::after{background:var(--orange)}
+.rung strong{display:block;font-size:14px;font-weight:600;min-width:84px}
+.rung small{display:block;margin:2px 0 0;font-size:12px}
+.rung>div{display:flex;gap:4px;flex-wrap:wrap}
+.rung .person{width:auto;height:32px;padding:0 9px;gap:5px;border-radius:18px;border-color:var(--line);font-size:13px}
+#notice{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);color:white;background:#242521ee;border-radius:24px;padding:10px 17px;font-size:14px;pointer-events:none;width:max-content;max-width:95%;text-align:center}
+#notice:empty{display:none}
+#warning{color:#97360c;text-align:center}
+#running{font-size:13px;text-align:center;color:#595a54}
+footer:has(#warning:not([hidden])) :is(.instructions,#running),footer:has(#running:not([hidden])) .instructions{display:none}
+dialog{width:min(365px,93vw);padding:24px}
+dialog::backdrop{background:#23242044}
+dialog h2{margin:0;font-size:20px;letter-spacing:-.5px}
+dialog p{font-size:15px}
+dialog form{display:flex;gap:10px;justify-content:flex-end;margin-top:24px}
+dialog button:last-child{background:var(--ink);color:white}
+@media(max-width:1220px){
+ .title{display:grid;grid-template-columns:auto 1fr;column-gap:8px}
+ .title img{grid-row:span 2;width:32px}
+ h1{margin:0;font-size:19px}
+ .generation{border:0;margin:0;padding:0;font-size:13px;line-height:18px}
+ nav{gap:6px}
+}
+@media(max-width:985px){
+ #ladder span{display:none}
+ #ladder{width:41px;padding:0}
+ #roster{right:auto;left:19vw}
+ #levels{right:20vw}
+ #solve{min-width:105px;padding:0 9px}
+ #options{padding:0 9px}
+ #explore{min-width:0;padding:0 10px}
+}
+@media(max-width:885px){
+ #explore{min-width:40px;padding:0 9px}
+ #explore span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+}
+@media(max-width:745px){
+ header{height:102px;padding:9px 14px;display:block}
+ .title{display:flex;gap:7px;height:32px;margin-bottom:8px}
+ .title img{display:block;width:26px;height:26px}
+ .generation{margin-left:auto}
+ nav{justify-content:space-between;max-width:530px;margin:auto}
+ #ladder,#stats,#reset{width:36px;height:36px}
+ #players{padding:0 9px}
+ #solve{min-width:96px}
+ #roster,#levels,#settings,#stats-panel{top:94px;right:12px;max-height:calc(100dvh - 104px)}
+ #roster,#levels{right:auto;left:12px}
+}
+@media(max-width:513px){
+ #solve{min-width:40px;padding:0 8px 0 12px}
+ #solve span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ #solve svg{display:block}
+ #options{padding:0 8px 0 6px}
+ #level{padding-left:6px}
+ nav{gap:3px}
+}
+@media(max-width:420px){
+ .prefix{display:none}
+ #running{font-size:11px;max-width:84px}
+ header{padding-inline:7px}
+ #players{padding:0 6px}
+ #stats,#reset,#ladder{width:31px}
+ #players .dot{width:9px;height:9px}
+}
+@media(max-width:350px){
+ #explore,#solve{min-width:31px;padding:0 6px}
+ #options{padding:0 5px}
+ #players{gap:3px}
+}
+@media(max-height:540px) and (min-width:620px){
+ header{height:56px;padding:0 9px;display:flex}
+ .title{display:block;margin:0;height:auto}
+ .title img{display:none}
+ nav{margin:0}
+ .panel,#roster,#levels,#settings,#stats-panel{top:52px;max-height:calc(100dvh - 60px)}
+ footer{height:42px}
+}

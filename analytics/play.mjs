@@ -1,0 +1,159 @@
+// Node 24 Neon Function. Only the shared engine decides which steps and
+// rewinds are legal. The client never submits a level or a solution.
+import {createHash} from 'node:crypto';
+import {neon} from '@neondatabase/serverless';
+import World from '../multiplayer/world.js';
+
+const seed=451205, aspect=1.32;
+const site='https://infinite-maze.danielfschmidt.com';
+
+function limiter(capacity,period) {
+  let credits=capacity,last=Date.now();
+  return ()=>{
+    const now=Date.now();
+    credits=Math.min(capacity,credits+(now-last)/period);
+    last=now;
+    if(credits<1) return false;
+    credits--;
+    return true;
+  };
+}
+
+export function handler(connect,origin=site) {
+  const accept=limiter(300,10),join=limiter(30,1000);
+  const reply=(body,status=200)=>Response.json(body,{status,headers:{
+    'Access-Control-Allow-Origin':origin,'Cache-Control':'no-store','Vary':'Origin'
+  }});
+  const fail=(error,status=400)=>reply({error},status);
+  // A warm instance only needs new discoveries. The event log, never this
+  // cache, determines the order of competing solutions.
+  let world,revision=0;
+  async function sync(sql,input) {
+    const {token,name,seq,batch,moves=[],since=0}=input;
+    if(typeof token!=='string'||!/^[a-f0-9]{64}$/.test(token)||
+       !Number.isSafeInteger(since)||since<0||since>2147483647||
+       !Array.isArray(moves)||moves.length>64||!moves.every(Number.isSafeInteger)||
+       (moves.length && (typeof batch!=='string'||!/^[a-f0-9]{32}$/.test(batch)))||
+       (name===undefined ? !Number.isSafeInteger(seq) : moves.length||since!==0))
+      return fail('Invalid request');
+    const hash=createHash('sha256').update(token).digest('hex');
+    world??=new World(seed,aspect);
+    if(name!==undefined) {
+      if(typeof name!=='string'||name!==name.normalize('NFKC').trim().replace(/\s+/gu,' ')||
+         !/^[\p{L}\p{N}][\p{L}\p{M}\p{N} ._’'-]{0,19}$/u.test(name))
+        return fail('Use 1–20 characters and start with a letter or number.');
+      if(!join()) return fail('Please wait a moment before joining again.',429);
+      await sql`INSERT INTO public.maze_players(nickname,name_key,key_hash,trail)
+        VALUES (${name},${name.toLowerCase()},${hash},${JSON.stringify([world.start])}::jsonb)
+        ON CONFLICT DO NOTHING`;
+    }
+
+    // Return only the caller's private trail. Public dots expire when a
+    // browser stops checking in. The ladder survives disconnections.
+    const from=Math.min(since,revision);
+    const [row]=await sql`SELECT p.id,p.seq,p.batch,p.solved,p.trail,p.explored,p.nickname,
+      p.seen_at < now()-interval '8 seconds' AS heartbeat,
+      (SELECT json_agg(json_build_object('id',id,'name',nickname,'solved',solved,
+        'at',CASE WHEN seen_at > now()-interval '20 seconds' THEN trail->-1 END) ORDER BY id)
+        FROM public.maze_players) AS roster,
+      (SELECT coalesce(json_agg(s ORDER BY revision),'[]') FROM public.maze_solutions s
+        WHERE revision > ${from}) AS events
+      FROM public.maze_players p WHERE p.key_hash=${hash}`;
+    if(!row) return fail(name===undefined?'Reload to join the maze.':'That name is taken. Try another.',409);
+    if(name!==undefined && row.nickname.toLowerCase()!==name.toLowerCase())
+      return fail('This browser already has a player. Reload to resume.',409);
+
+    // No await inside replay and validation. Other requests may have
+    // advanced the cache during the database read.
+    const end=from+row.events.length;
+    if(end<revision || since>end) return null;
+    for(const e of row.events) {
+      if(e.revision<=revision) continue;
+      if(e.level>world.first.length) world.expand(e.player,e.route);
+      revision=e.revision;
+    }
+    const self=row.roster.find(p=>p.id===row.id);
+    self.at=row.trail.at(-1);
+    const result={id:row.id,seq:row.seq,players:row.roster,events:row.events.slice(since-from)};
+    if(name!==undefined) Object.assign(result,{seed,aspect});
+    const restore=()=>{result.state={trail:row.trail,explored:row.explored}};
+    if(name!==undefined || seq!==row.seq) {
+      restore();
+      if(name===undefined && !(batch && batch===row.batch)) result.conflict=true;
+    } else if(moves.length) {
+      const p={completed:{length:row.solved},trail:[...row.trail],
+        explored:new Set(row.explored),seen:new Set()};
+      let solved=false;
+      for(const to of moves) {
+        const valid=!solved && (to<0 ? world.returnTo(p,-1-to) :
+          to<world.size(p) && world.map.adj[p.trail.at(-1)].includes(to));
+        if(!valid) {
+          restore();
+          result.conflict=true;
+          return reply(result);
+        }
+        if(to>=0) solved=world.step(p,to);
+      }
+      const tip=p.trail.at(-1);
+      const trail=JSON.stringify(solved?[tip]:p.trail);
+      const explored=JSON.stringify(solved?[]:[...p.explored]);
+      // A successful walk and its level update commit together. Two
+      // simultaneous finishes racing for revision N cannot both claim it.
+      const written=solved ? await sql`WITH moved AS (
+          UPDATE public.maze_players SET seq=seq+1,batch=${batch},solved=solved+1,
+            trail=${trail}::jsonb,explored='[]',seen_at=now()
+          WHERE id=${row.id} AND seq=${seq} RETURNING id,solved)
+        INSERT INTO public.maze_solutions(revision,player,level,route)
+          SELECT ${end+1},id,solved,${JSON.stringify(p.trail)}::jsonb FROM moved RETURNING player`
+        : await sql`UPDATE public.maze_players SET seq=seq+1,batch=${batch},seen_at=now(),
+            trail=${trail}::jsonb,explored=${explored}::jsonb
+          WHERE id=${row.id} AND seq=${seq} RETURNING id`;
+      if(!written.length) return null;
+      result.seq++;
+      self.at=tip;
+      if(solved) {
+        result.events.push({revision:end+1,player:row.id,level:++self.solved,route:p.trail});
+        result.state={trail:[tip],explored:[]};
+      }
+    }
+    if(row.heartbeat && result.seq===row.seq)
+      await sql`UPDATE public.maze_players SET seen_at=now() WHERE id=${row.id}`;
+    return reply(result);
+  }
+
+  return async request=>{
+    if(request.headers.get('origin')!==origin) return fail('Wrong origin',403);
+    if(request.method!=='POST'||request.headers.get('content-type')?.split(';')[0]!=='text/plain')
+      return fail('Expected a text POST',400);
+    if(!accept()) return fail('Busy. Please retry.',429);
+    let input;
+    try {
+      let size=0,body='';
+      const decoder=new TextDecoder();
+      for await(const chunk of request.body??[]) {
+        if((size+=chunk.length)>2048) return fail('Too large',413);
+        body+=decoder.decode(chunk,{stream:true});
+      }
+      input=JSON.parse(body+decoder.decode());
+      if(!input||typeof input!=='object') return fail('Invalid request');
+    } catch {return fail('Invalid request')}
+    try {
+      const sql=connect();
+      if(input.ping) {
+        await sql`SELECT id FROM public.maze_players,public.maze_solutions WHERE false`;
+        return reply({ok:true});
+      }
+      for(let i=0;i<4;i++) {
+        try {
+          const response=await sync(sql,input);
+          if(response) return response;
+        } catch(error) {
+          if(error.code!=='23505') throw error;
+        }
+      }
+    } catch(error) {console.error('Maze sync failed',error.code??error.name)}
+    return fail('The maze is temporarily unavailable. Please try again.',503);
+  };
+}
+
+export default {fetch:handler(()=>neon(process.env.DATABASE_URL))};

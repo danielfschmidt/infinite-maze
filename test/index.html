@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <base href="../multiplayer/">
+  <meta name="robots" content="noindex">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#faf9f5">
+  <title>Infinite Maze · Local multiplayer</title>
+  <link rel="icon" href="../mark.svg">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="multiplayer.css">
+</head>
+<body>
+  <header>
+    <div class="title">
+      <img src="../mark.svg" width="39" height="36" alt="">
+      <h1>Infinite Maze</h1>
+      <span class="generation" title="Highest level unlocked by any player">World level <span id="number">01</span></span>
+    </div>
+    <nav aria-label="Game controls">
+      <button id="players" aria-expanded="false" aria-controls="roster" title="Switch or add players">
+        <i class="dot"></i><span><span class="prefix">Player </span><span id="name">A</span></span><span id="level">Level 1</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <button id="ladder" aria-expanded="false" aria-controls="levels" title="Level ladder" aria-label="Level ladder">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v18M18 3v18M6 6h12M6 12h12M6 18h12"/></svg>
+        <span>Ladder</span>
+      </button>
+      <button id="stats" aria-controls="stats-panel" aria-expanded="false" title="Stats" aria-label="Stats">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path stroke-width="2.7" d="M5 19v-6M12 19V5M19 19V9"/></svg>
+      </button>
+      <button id="reset" aria-label="New maze" title="New maze">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10A8.6 8.6 0 1 1 5 17M3.5 4.5V10H9"/></svg>
+      </button>
+      <button id="explore" aria-pressed="false" title="Auto-explore">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M16.8 7.2 14 14l-6.8 2.8L10 10Z"/></svg>
+        <span>Auto-explore</span>
+      </button>
+      <div class="solver">
+        <button id="solve" aria-pressed="false">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" stroke="none" d="M4 3.8Q4 1.9 5.8 2.8L17 9Q18.6 10 17 11L5.8 17.2Q4 18.1 4 16.2Z"/></svg>
+          <span>Auto-solve</span>
+        </button>
+        <button id="options" aria-expanded="false" aria-controls="settings" aria-label="Automatic play options" title="Automatic play options">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+      </div>
+    </nav>
+    <section id="roster" class="panel" hidden aria-label="Local players">
+      <div class="stats-heading"><h2>Local players</h2><button aria-label="Close players" class="close">×</button></div>
+      <div id="list" class="scroll"></div>
+      <button id="add"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>Enter as new player</button>
+    </section>
+    <section id="levels" class="panel" hidden aria-label="Level ladder">
+      <div class="stats-heading"><h2>Level ladder</h2><button aria-label="Close ladder" class="close">×</button></div>
+      <div id="summary"></div>
+      <div id="rungs" class="scroll"></div>
+      <p>Select a player to switch views. Each goal reveals more of the maze for you. The first player to solve the top level grows the world.</p>
+    </section>
+    <section id="stats-panel" class="panel" hidden aria-label="Stats">
+      <div class="stats-heading"><h2>Maze stats at discovery</h2><button aria-label="Close stats" class="close">×</button></div>
+      <div class="scroll">
+        <table aria-label="Maze stats by generation">
+          <thead><tr><th>Level</th><th>Dead ends</th><th>Junctions</th><th>Loops</th></tr></thead>
+          <tbody id="stats-rows"></tbody>
+        </table>
+      </div>
+      <label class="trail-option"><input type="checkbox" id="traffic" checked>Show shared solutions <span class="wear" aria-hidden="true"></span></label>
+      <label class="trail-option"><input type="checkbox" id="all-trails">Show all my completed trails in color</label>
+      <label class="trail-option"><input type="checkbox" id="openings">Mark later openings with green rings</label>
+      <p>Faint trails show where you’ve explored this level. Darker gold means more successful routes used that passage. Auto-explorers can follow the gold when it’s visible.</p>
+    </section>
+    <section id="settings" class="panel" hidden aria-label="Automatic play options">
+      <div class="stats-heading"><h2 id="auto-title">Automatic play</h2><button aria-label="Close options" class="close">×</button></div>
+      <p><strong>Auto-explore</strong> tries promising paths and backtracks. <strong>Auto-solve</strong> takes a shortest route.</p>
+      <label class="trail-option"><input id="once" type="checkbox">Stop at the next goal</label>
+      <p>Both modes keep running when you switch players.</p>
+      <button id="pause-all">Pause all players</button>
+    </section>
+  </header>
+  <main>
+    <canvas id="map" tabindex="0" aria-label="Drag your dot or use arrow keys to reach the orange goal. Click or tap your trail to return to a visited spot."></canvas>
+    <div id="notice" role="status"></div>
+  </main>
+  <footer>
+    <div class="key"><i class="dot"></i>You<i class="target"></i><span id="goal">Goal 1</span></div>
+    <div class="instructions">
+      <span class="desktop">Click your trail to return · Drag or use</span><span class="mobile">Tap trail to return</span>
+      <span class="arrows" aria-hidden="true"><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd></span>
+    </div>
+    <span id="running" hidden></span>
+    <span id="warning" role="alert" hidden></span>
+    <div class="zoom">
+      <button id="minus" title="Zoom out" aria-label="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12H19"/></svg></button>
+      <button id="fit" title="Fit maze" aria-label="Fit maze"><svg viewBox="0 0 24 24"><path d="M4 9V4H9M15 4H20V9M20 15V20H15M9 20H4V15"/></svg></button>
+      <button id="plus" title="Zoom in" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M5 12H19M12 5V19"/></svg></button>
+    </div>
+  </footer>
+  <dialog id="confirm">
+    <h2>Start a new maze?</h2>
+    <p>This replaces the shared maze and all local players’ progress in this browser.</p>
+    <form method="dialog"><button value="cancel" autofocus>Cancel</button><button value="new">New maze</button></form>
+  </dialog>
+  <script src="../maze.js?shared=1"></script>
+  <script src="../draw.js"></script>
+  <script src="world.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>

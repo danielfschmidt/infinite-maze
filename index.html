@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
   <title>Infinite Maze — A maze that grows as you solve it</title>
-  <meta name="description" content="Reach the orange goal and the maze grows. Walls shift, new paths open, and a dead end you passed earlier might be the only way forward.">
+  <meta name="description" content="Explore one growing maze together. Reach the orange goal, follow shared trails and climb the level ladder.">
   <meta name="theme-color" content="#faf9f5">
   <link rel="canonical" href="https://infinite-maze.danielfschmidt.com/">
 
@@ -12,7 +12,7 @@
   <meta property="og:site_name" content="Infinite Maze">
   <meta property="og:url" content="https://infinite-maze.danielfschmidt.com/">
   <meta property="og:title" content="Infinite Maze — A maze that grows as you solve it">
-  <meta property="og:description" content="Reach the orange goal and the maze grows. Walls shift, new paths open, and a dead end you passed earlier might be the only way forward.">
+  <meta property="og:description" content="Explore one growing maze together. Reach the orange goal, follow shared trails and climb the level ladder.">
   <meta property="og:image" content="https://infinite-maze.danielfschmidt.com/infinite-maze.png">
   <meta property="og:image:type" content="image/png">
   <meta property="og:image:width" content="1200">
@@ -21,7 +21,7 @@
 
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Infinite Maze — A maze that grows as you solve it">
-  <meta name="twitter:description" content="Reach the orange goal and the maze grows. Walls shift, new paths open, and a dead end you passed earlier might be the only way forward.">
+  <meta name="twitter:description" content="Explore one growing maze together. Reach the orange goal, follow shared trails and climb the level ladder.">
   <meta name="twitter:image" content="https://infinite-maze.danielfschmidt.com/infinite-maze.png">
   <meta name="twitter:image:alt" content="A blue trail winds around the Infinite Maze logo through curved black walls. The orange goal sits across the maze.">
 
@@ -29,76 +29,82 @@
   <link rel="icon" type="image/svg+xml" sizes="any" href="mark.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="multiplayer/multiplayer.css">
+  <link rel="stylesheet" href="online.css">
 </head>
-<body>
-  <header>
+<body class="joining">
+  <section id="welcome" aria-labelledby="welcome-title">
+    <canvas id="preview" aria-hidden="true"></canvas>
+    <form id="join">
+      <img src="mark.svg" width="60" height="52" alt="">
+      <h1 id="welcome-title">Infinite Maze</h1>
+      <p>Everyone starts at Level 1. Reach the orange goal to reveal more of the shared maze.</p>
+      <label for="nickname">Your name on the ladder</label>
+      <input id="nickname" autocomplete="nickname" maxlength="20" placeholder="Enter a nickname" required spellcheck="false" autofocus>
+      <button id="enter">Enter the maze <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+      <small>Return in this browser to keep your progress.</small>
+      <div id="join-error" role="alert"></div>
+    </form>
+  </section>
+  <header inert>
     <div class="title">
       <img src="mark.svg" width="39" height="36" alt="">
       <h1>Infinite Maze</h1>
-      <div class="generation" role="group" aria-label="Maze history">
-        <button id="previous" aria-label="Previous maze" title="Previous maze" disabled>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
-        </button>
-        <span aria-live="polite" aria-atomic="true">Generation <span id="number">01</span></span>
-        <button id="next" aria-label="Next maze" title="Next maze" disabled>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
-        </button>
-      </div>
+      <span class="generation" title="Highest level unlocked by any player">World level <span id="number">01</span></span>
     </div>
-    <nav>
-      <button id="stats" aria-label="Stats" title="Stats" aria-expanded="false" aria-controls="stats-panel">
+    <nav aria-label="Game controls">
+      <div id="players"><i class="dot"></i><span id="name"></span><span id="level">Level 1</span></div>
+      <button id="ladder" aria-expanded="false" aria-controls="levels" title="Level ladder" aria-label="Level ladder">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v18M18 3v18M6 6h12M6 12h12M6 18h12"/></svg>
+        <span>Ladder</span>
+      </button>
+      <button id="stats" aria-controls="stats-panel" aria-expanded="false" title="Stats" aria-label="Stats">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path stroke-width="2.7" d="M5 19v-6M12 19V5M19 19V9"/></svg>
-        <span>Stats</span>
-      </button>
-      <button id="reset" aria-label="New maze" title="New maze">
-        <svg viewBox="0 0 24 24"><path d="M3.5 10A8.6 8.6 0 1 1 5 17M3.5 4.5V10H9"/></svg>
-        <span>New maze</span>
-      </button>
-      <button id="solve">
-        <svg viewBox="0 0 20 20"><path fill="currentColor" stroke="none" d="M4 3.8Q4 1.9 5.8 2.8L17 9Q18.6 10 17 11L5.8 17.2Q4 18.1 4 16.2Z"/></svg>
-        <span>Auto-solve</span>
       </button>
     </nav>
-    <section id="stats-panel" hidden aria-labelledby="stats-title">
-      <div class="stats-heading">
-        <h2 id="stats-title">Maze stats</h2>
-        <button id="close-stats" aria-label="Close stats">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
-        </button>
-      </div>
-      <div class="stats-scroll">
+    <section id="levels" class="panel" hidden aria-label="Level ladder">
+      <div class="stats-heading"><h2>Level ladder</h2><button aria-label="Close ladder" class="close">×</button></div>
+      <div id="summary"></div>
+      <div id="rungs" class="scroll"></div>
+      <p>Each goal reveals more of the maze for you. The first player to solve the top level grows the world.</p>
+    </section>
+    <section id="stats-panel" class="panel" hidden aria-label="Stats">
+      <div class="stats-heading"><h2>Maze stats at discovery</h2><button aria-label="Close stats" class="close">×</button></div>
+      <div class="scroll">
         <table aria-label="Maze stats by generation">
-          <thead><tr><th scope="col">Generation</th><th scope="col">Dead ends</th><th scope="col">Junctions</th><th scope="col">Loops</th></tr></thead>
+          <thead><tr><th>Level</th><th>Dead ends</th><th>Junctions</th><th>Loops</th></tr></thead>
           <tbody id="stats-rows"></tbody>
         </table>
       </div>
-      <label class="trail-option"><input type="checkbox" id="all-trails" autocomplete="off"> Show all trails in color</label>
-      <p>Dead ends have one exit. Junctions have three or more. Loops count independent circuits.<span id="trace-hint" hidden>Select an earlier generation’s color to highlight its trail.</span></p>
+      <label class="trail-option"><input type="checkbox" id="traffic" checked>Show shared solutions <span class="wear" aria-hidden="true"></span></label>
+      <label class="trail-option"><input type="checkbox" id="all-trails">Show all my completed trails in color</label>
+      <label class="trail-option"><input type="checkbox" id="openings">Mark later openings with green rings</label>
+      <p>Faint trails show where you’ve explored this level. Darker gold means more successful routes used that passage.</p>
     </section>
   </header>
-  <main>
-    <canvas id="map" tabindex="0" aria-label="Maze. Drag the solid dot or use the arrow keys to reach the orange goal."></canvas>
+  <main inert>
+    <canvas id="map" tabindex="0" aria-label="Drag your dot or use arrow keys to reach the orange goal. Click or tap your trail to return to a visited spot."></canvas>
+    <div id="notice" role="status"></div>
   </main>
-  <footer>
-    <div class="key"><i class="dot"></i>You<i class="target"></i>Goal</div>
+  <footer inert>
+    <div class="key"><i class="dot"></i>You<i class="target"></i><span id="goal">Goal 1</span></div>
     <div class="instructions">
-      <span class="desktop">Drag to move or use</span><span class="mobile">Drag to move</span>
-      <span class="arrows" aria-hidden="true">
-        <kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd>
-      </span>
+      <span class="desktop">Click your trail to return · Drag or use</span><span class="mobile">Tap trail to return</span>
+      <span class="arrows" aria-hidden="true"><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd></span>
     </div>
-    <button id="clear-trace" aria-label="Clear trail highlight" hidden>
-      <span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
-    </button>
+    <span id="running" hidden></span>
+    <span id="warning" role="alert" hidden></span>
     <div class="zoom">
       <button id="minus" title="Zoom out" aria-label="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12H19"/></svg></button>
       <button id="fit" title="Fit maze" aria-label="Fit maze"><svg viewBox="0 0 24 24"><path d="M4 9V4H9M15 4H20V9M20 15V20H15M9 20H4V15"/></svg></button>
       <button id="plus" title="Zoom in" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M5 12H19M12 5V19"/></svg></button>
     </div>
   </footer>
-  <script src="maze.js"></script>
+  <script src="maze.js?shared=1"></script>
   <script src="draw.js"></script>
+  <script src="multiplayer/world.js"></script>
   <script src="sessions.js"></script>
-  <script src="play.js?v=2"></script>
+  <script src="online.js"></script>
+  <script src="multiplayer/game.js"></script>
 </body>
 </html>

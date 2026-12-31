@@ -1,0 +1,35 @@
+.joining :is(header,main,footer){visibility:hidden}
+#welcome{position:fixed;inset:0;display:grid;place-items:center;overflow:auto;padding:24px 16px;z-index:5}
+#preview{position:fixed;inset:0;pointer-events:none;opacity:.24;mask-image:radial-gradient(ellipse,#0002 20%,black 82%)}
+#join{position:relative;width:min(100%,388px);padding:36px 34px 30px;background:var(--paper);border-radius:26px;border:1px solid var(--line);box-shadow:0 12px 60px #23242010;text-align:center}
+#join h1{font-size:36px;letter-spacing:-1.8px;margin:5px 0 0;line-height:1.1}
+#join p{font-size:16px;line-height:1.5;letter-spacing:-.18px;color:#5c5d56;margin:14px auto 27px;max-width:295px;text-wrap:balance}
+#join label{display:block;text-align:left;font-size:14px;font-weight:550}
+#nickname,#enter{width:100%;height:49px;font-size:16px}
+#nickname{border:1px solid #cacbc3;border-radius:12px;background:#fffefa;color:inherit;font-family:inherit;margin:8px 0 14px;padding:0 14px;user-select:text}
+#nickname:focus{outline:3px solid #285afa1c;border-color:var(--blue)}
+#nickname:read-only{background:#eeede9}
+#enter{background:var(--ink);color:white;border:0;border-radius:12px}
+#enter:hover{background:#3c3e39}
+#join small{display:block;margin-top:18px;font-size:13px;line-height:1.4;color:#676862}
+#join-error:not(:empty){margin-top:12px;color:#a3360b;font-size:14px}
+#players,.person{display:flex;align-items:center;font-weight:550;gap:9px}
+#players{min-width:0}
+#name{overflow:hidden;text-overflow:ellipsis}
+#level,.dot{flex:none}
+#levels{right:clamp(20px,3.2vw,70px);left:auto}
+.rung .person{max-width:100%;height:auto;min-height:32px;overflow-wrap:anywhere}
+.rung .away{opacity:.55}
+.rung strong{width:100px;flex:none;overflow-wrap:anywhere}
+.rung>div{min-width:0}
+@media(max-width:745px){
+  #levels{right:12px}
+  #players{margin-right:auto;padding-left:0}
+  #level{font-size:13px}
+  #ladder{flex:none}
+}
+@media(max-width:400px),(max-height:550px){
+  #join{padding:20px 22px}
+  #join h1{font-size:30px}
+  #join p{font-size:15px;margin:10px auto 20px}
+}

@@ -1,8 +1,46 @@
 # Infinite Maze
 
-[Play Infinite Maze](https://infinite-maze.danielfschmidt.com)
+## Shared multiplayer
 
-Open [index.html](index.html) in a browser. The game runs locally with no dependencies. Only the public site reports anonymous level counts. Each launch and each press of **New maze** starts a fresh random sequence.
+[Play Infinite Maze](https://infinite-maze.danielfschmidt.com/). Choose a public nickname to enter at Level 1. Your browser stores a random key that lets you resume as that player. Keep this browser’s site data. There is no name-only login or account recovery. Others can see your name, level, recent position and completed routes. Only you can see your unfinished trail and backtrack along it.
+
+Everyone follows the same goals. The first player through a level expands the world for everyone. The ladder is read-only. Open the game in two browser profiles to try this out. A player fades from the ladder and disappears from the map after about 20 seconds without a check-in. Their level and discoveries stay on the ladder.
+
+The server accepts only adjacent steps and returns along your own explored passages. The first accepted completion at each level determines the next maze. All clients replay the ordered solutions to reproduce the geometry and gold. Moves are batched and retried, with a sequence number to prevent double counting. Unsent moves can be lost if you close the tab offline. The server validates the route but does not distinguish a human from a scripted player.
+
+For a disposable local server, run `npm install` and `npm run dev` in `analytics` and visit http://127.0.0.1:4180/. It uses in-memory Postgres and clears when the process stops. Run `npm run test:play` there to check permissions, retries and simultaneous finishes. For a fresh deployment, apply `play.sql` and then `solutions.sql` once, run `npm run build:play`, and deploy `dist/play/index.mjs` to the Node 24 Neon Function `mazeplay`. Keep the seed and generator compatible with recorded solutions. GitHub Pages serves the frontend separately.
+
+## Local multiplayer playtest
+
+Visit [/test/](https://infinite-maze.danielfschmidt.com/test/) or open [multiplayer/index.html](multiplayer/index.html) in one browser window. Start as Player A, then open the **Player A** menu and choose **Enter as new player** to join as B, C and so on. Switch views from that menu or click any player on the **Ladder**. Your larger dot and trail match your selected player. The orange marker shows only your next goal.
+
+Everyone starts with the small Level 1 maze at the original entrance and seeks the same numbered goals in order. Level 3 means you have solved Goals 1 and 2 and are seeking Goal 3. Solving each goal reveals the next area for you. The world level is the highest level anyone has unlocked. The ladder records who first reached each goal.
+
+The first player to solve the newest level grows the shared maze. New passages connect the outer area to earlier territory. Every existing passage stays open. Later routes favour a return through older areas, including the original maze. Players can see each other where their territories overlap. All movement stays within each player's unlocked territory.
+
+Each world expansion also tries to open one interior passage, usually in newer territory. Green rings under **Stats** mark those openings. A candidate opening is rejected if it would reduce any affected level's shortest route below 75% of its original length or below the generator's usual minimum. If a level began below that minimum, its shortest route cannot shrink further. The generator may use a shorter route when the permanent interior limits the available distances. Stats show the layout when each level first appeared.
+
+Try the **Auto-explore** compass for A, then switch to B and follow A’s progress. Explorers remember where they have been this level. They pause at forks, look a few steps ahead, favour promising unvisited passages and retrace failed branches. Their decisions include some randomness. When **Show shared solutions** is on in **Stats**, explorers favour passages that helped players reach a goal. Turn it off to compare how explorers behave without those clues.
+
+**Auto-solve** follows a shortest route. You can switch between modes at any time. Both continue when you switch players. Pause by pressing the same button again or take control with the arrow keys or a drag. The arrow beside Auto-solve lets you stop the selected player at the next goal or pause everyone.
+
+**Click or tap your trail** to return instantly to a spot you’ve visited this level. A small ring previews the landing spot when you hover. Both your solid route and faint branches work. Dragging still steers the dot or pans the zoomed map.
+
+**Personal exploration** stays in your colour. The solid line connects your starting point to your current position. Passages you backtrack through or leave behind in a loop stay faint until you reach the goal. Switching players or reloading preserves each player’s private marks. Returning to a faint branch reconnects your route along passages you already walked. Gold alone and previous levels’ trails never unlock a jump.
+
+**Shared solutions** appear in gold once a player reaches a goal. The game removes detours and loops from the route they actually walked, preserving longer valid solutions. Manual play, Auto-explore and Auto-solve all contribute. Each passage gets one mark per solution that uses it, in either direction. The gold darkens and widens as the count doubles, up to 32 solutions. A new level clears your personal marks. You can still review completed routes in colour under **Stats**.
+
+Gold is rebuilt from completed routes when you open an existing save. Older saves did not record which player backtracked along each passage, so previously erased detours cannot be restored as private marks.
+
+The world saves in this browser at this address. This experiment uses a separate save from the first multiplayer prototype. Reopening it restores the selected player, routes, exploration memory and progress with automatic play paused. Larger worlds take longer to rebuild. Use one tab to avoid overwriting progress. **New maze** replaces the current group after confirmation. This version needs no server and reports no analytics.
+
+Run `node multiplayer/test.cjs` to verify shared goals, catch-up, overtaking, private exploration, shared solutions and restoring a saved world.
+
+## Single player
+
+[Play solo](https://infinite-maze.danielfschmidt.com/solo.html)
+
+Open [solo.html](solo.html) in a browser. The game runs locally with no dependencies. Only the public site reports anonymous level counts. Each launch and each press of **New maze** starts a fresh random sequence.
 
 Drag the solid dot or use the arrow keys to reach the orange target. At irregular junctions the arrows indicate the keys for each exit. The wheel or the +/− controls zoom the map. Drag away from the player to pan while zoomed in. **Auto-solve** follows a shortest route, then continues through successive generations until paused. The [preview](demo.gif) shows four generations. Its second goal is only 11% of the map diagonal from the start, yet its shortest solution takes 222 moves.
 
@@ -30,8 +68,8 @@ Run `node test.cjs` to check 24 seeds across six generations each. The test veri
 
 ## Session dashboard
 
-[View sessions](https://infinite-maze.danielfschmidt.com/dashboard/). The public dashboard starts counting from deployment. Each load of the game creates a fresh anonymous session. The first maze counts as one level. Expansions (including Auto-solve) and **New maze** each add one. Replaying an unlocked generation, opening Stats, or visiting the dashboard adds nothing.
+[View sessions](https://infinite-maze.danielfschmidt.com/dashboard/). The public dashboard starts counting from deployment. Joining the online maze or opening solo play creates a fresh anonymous session. The first maze counts as one level. Expansions (including Auto-solve) and **New maze** each add one. Replaying an unlocked generation, opening Stats, or visiting the dashboard adds nothing.
 
-Only the production game reports counts. A random write key lives in memory for the page lifetime. The database stores its hash, a row number, the first report time rounded to the minute, and the highest total received. No cookies, player accounts, or game paths are needed. Reports are best effort and client-supplied. Blockers or a lost connection can cause missing counts, and the data is unsuitable for a competitive leaderboard.
+Only the production game reports counts. A random write key lives in memory for the page lifetime. The database stores its hash, a row number, the first report time rounded to the minute, and the highest total received. These analytics are separate from online player profiles and routes. Reports are best effort and client-supplied. Blockers or a lost connection can cause missing counts, and the data is unsuitable for a competitive leaderboard.
 
 The dashboard refreshes on focus and every 30 seconds while active on the first page. **Refresh** returns to the newest sessions. GitHub Pages serves the game and dashboard. The Neon Function `mazestats` handles the separate `maze_sessions` table in the existing domain analytics project. For backend changes, run `npm install`, `npm test` and `npm run build` inside `analytics`. Deploy `dist/index.mjs` to the function with the Node 24 runtime. The database URL comes from the function environment. Apply `schema.sql` once on a fresh database. GitHub pushes deploy the static files only.
