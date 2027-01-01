@@ -8,6 +8,237 @@ function pathWear(count) {
 }
 if(typeof module!=='undefined') module.exports=pathWear;
 
+// One gallery wall per terminal cell, facing the incoming passage.
+function galleryWall(cell,field,maze) {
+  if(maze.adj[cell.i]?.length!==1) return;
+  const entry=field.cells[maze.adj[cell.i][0]];
+  const dx=cell.x-entry.x,dy=cell.y-entry.y;
+  let best,score=-Infinity;
+  for(const edge of cell.sides){
+    if(maze.open.has(edge.id)||edge.width<.24) continue;
+    const x=(edge.a.x+edge.b.x)/2-cell.x,y=(edge.a.y+edge.b.y)/2-cell.y;
+    const facing=(x*dx+y*dy)/(Math.hypot(x,y)*Math.hypot(dx,dy));
+    const value=facing+.42*Math.min(edge.width,1);
+    if(value>score){best=edge;score=value}
+  }
+  return best;
+}
+
+function galleryData(cell,edge,field,maze) {
+  const nearby=field.nearby(cell,3.2).filter(p=>p.i<maze.adj.length&&Maze.dist(p,cell)<3.2);
+  const passages=[];
+  for(const p of nearby) for(const q of maze.adj[p.i]){
+    if(q>p.i&&Maze.dist(field.cells[q],cell)<3.2) passages.push([p,field.cells[q]]);
+  }
+  passages.sort((a,b)=>a[0].i-b[0].i||a[1].i-b[1].i);
+  // The local graph, absolute coordinates and wall face determine the artwork.
+  // Growing elsewhere in the maze therefore cannot change an existing mural.
+  const key=[edge.id,cell.i,cell.x.toFixed(5),cell.y.toFixed(5),
+    ...passages.map(([a,b])=>`${a.i}/${b.i}`)].join(':');
+  let seed=2166136261;
+  for(let i=0;i<key.length;i++) seed=Math.imul(seed^key.charCodeAt(i),16777619);
+  return {key,seed:seed>>>0,cell,passages};
+}
+
+function paintGallery(ctx,{seed,cell,passages}) {
+  const size=256,mid=size/2,tau=Math.PI*2;
+  let n=seed;
+  const roll=()=>((n=Math.imul(n,1664525)+1013904223>>>0)/4294967296);
+  const range=(a,b)=>a+(b-a)*roll();
+  const pick=items=>items[Math.floor(roll()*items.length)];
+  const palettes=[
+    ['#ecdfc2','#202d44','#b34530','#c9a34c'],['#e0e6d8','#175657','#c46030','#91a2b7'],
+    ['#e5d7c9','#3e254a','#ae454a','#a49b6d'],['#d8ded8','#243f69','#b95b34','#738f80'],
+    ['#182b36','#eccba1','#dd7254','#71b3a4'],['#27233b','#f6dfa3','#eb9baa','#7a8cdb'],
+    ['#f4efdf','#252421','#e6b331','#9e3029'],['#e6edf1','#1d398d','#eb6047','#e4b359'],
+    ['#c04c35','#f5dfac','#2f3938','#eaa753'],['#e4c3a4','#3c5136','#924939','#f6e9c9'],
+    ['#eae4d6','#454749','#9f9e94','#c9c4b4'],['#183d3b','#eac09e','#da985c','#8cbcb1'],
+    ['#e0c9d8','#543458','#253b67','#e8a63e'],['#f2d9a1','#293753','#17878c','#e76e54']
+  ];
+  // A regional palette is only one of the possibilities; individual galleries
+  // can be monochrome, inverted, or use a different set of pigments.
+  const region=(Math.floor(cell.x/7)*31+Math.floor(cell.y/7)*17)>>>0;
+  const colors=(roll()<.25?palettes[region%palettes.length]:pick(palettes)).slice();
+  if(roll()<.18)[colors[0],colors[1]]=[colors[1],colors[0]];
+  if(roll()<.15)colors[2]=colors[3]=colors[1];
+  const [paper,ink,accent,gold]=colors;
+  const pigments=[ink,accent,gold];
+  ctx.globalAlpha=1;ctx.fillStyle=paper;ctx.fillRect(0,0,size,size);
+  ctx.lineCap='round';ctx.lineJoin='round';
+  const angle=range(0,tau),twist=range(-1.8,1.8),zoom=range(26,39);
+  const ox=range(98,158),oy=range(98,158),transform=Math.floor(roll()*5);
+  const point=(x,y)=>{
+    const dx=x-cell.x,dy=y-cell.y,r=Math.hypot(dx,dy),a=Math.atan2(dy,dx)+angle;
+    let u=Math.cos(a)*r,v=Math.sin(a)*r;
+    if(transform===0){u=Math.cos(a+r*twist)*r;v=Math.sin(a+r*twist)*r}
+    if(transform===1){u=Math.cos(a*2+r*twist)*r;v=Math.sin(a*2+r*twist)*r}
+    if(transform===2){u+=.8*Math.sin(v*1.7+angle);v+=.5*Math.sin(u*2.4)}
+    if(transform===3){u=Math.cos(a)*Math.sqrt(r)*1.7;v=Math.sin(a)*Math.sqrt(r)*1.7}
+    if(transform===4){u*=.65;v*=1.2;u+=v*.35}
+    return [ox+u*zoom,oy+v*zoom];
+  };
+  const line=(points,color,width)=>{
+    ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();
+    points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.stroke();
+  };
+  const dot=(x,y,r,color)=>{ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,r,0,tau);ctx.fill()};
+  const polygon=(points,color)=>{
+    ctx.fillStyle=color;ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill();
+  };
+  const arc=(x,y,r,start,end,color,width)=>{
+    ctx.beginPath();ctx.arc(x,y,r,start,end);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();
+  };
+  const graph=passages.map(([a,b])=>({a,b,points:Array.from({length:15},(_,i)=>point(a.x+(b.x-a.x)*i/14,a.y+(b.y-a.y)*i/14))}));
+  const style=Math.floor(roll()*8);
+  const density=range(.65,1.45),weight=range(1.3,5.5);
+  ctx.save();
+  // Some works have open edges, others have a contained field or medallion.
+  const margin=pick([8,14,22,34]);
+  if(roll()<.25){ctx.beginPath();ctx.arc(mid,mid,mid-margin,0,tau);ctx.clip()}
+  else {ctx.beginPath();ctx.rect(margin,margin,size-2*margin,size-2*margin);ctx.clip()}
+  if(style===0){
+    // Cartographic fragments, from sparse diagrams to broad enamel ribbons.
+    const mapStyle=pick(['outline','ribbon','fine','constellation']);
+    if(roll()<.45){
+      ctx.globalAlpha=.23;
+      const gap=range(12,32);
+      for(let r=gap;r<170;r+=gap)arc(ox,oy,r,0,tau,ink,.9);
+      ctx.globalAlpha=1;
+    }
+    for(const {points} of graph){
+      const color=pick([ink,ink,accent,gold]);
+      if(mapStyle==='outline'){line(points,ink,weight+5);line(points,paper,weight+2)}
+      if(mapStyle==='ribbon'){line(points,gold,weight*3.2);line(points,color,weight*1.9)}
+      if(mapStyle==='fine')line(points,color,range(.8,2.1));
+      if(mapStyle==='constellation'){line(points,color,.9);dot(...points[0],range(1.4,4.8),color)}
+    }
+    if(roll()<.7)dot(...point(cell.x,cell.y),range(2,8),accent);
+  }else if(style===1){
+    // Interference can be straight, radial, or orbital, with widely varying periods.
+    ctx.translate(ox,oy);ctx.rotate(angle);ctx.scale(range(.8,1.2),range(.8,1.2));
+    const waveScale=range(7,36),frequency=range(.025,.08),period=range(5,15),waves=Math.floor(range(1,4));
+    const radial=roll()<.5;
+    for(let k=0;k<waves;k++){
+      ctx.globalAlpha=range(.55,1);
+      for(let i=-170;i<170;i+=period){
+        if(radial&&i<=period)continue;
+        const points=[];
+        for(let t=0;t<=tau+.06;t+=.06){
+          const phase=t+i*.039+k*1.9;
+          if(radial){const r=i+waveScale*Math.sin(phase*3)+waveScale*.5*Math.sin(t*5+k);points.push([r*Math.cos(t),r*Math.sin(t)])}
+          else {const x=(t/tau-.5)*410,y=i+waveScale*Math.sin(x*frequency+i*.025+k*2)+.4*waveScale*Math.sin(x*frequency*.53+i*.09);points.push([x,y])}
+        }
+        line(points,pigments[k%3],range(.65,2.7));
+      }
+    }
+  }else if(style===2){
+    // Inscriptions vary from individual sigils to a grid or a circular codex.
+    const count=pick([4,9,16,25,36]),columns=Math.sqrt(count),step=202/columns;
+    const orbit=roll()<.38,stagger=roll()<.5,scale=range(.25,.46)*step;
+    for(let i=0;i<count;i++){
+      const {a,b}=graph[i%Math.max(1,graph.length)]||{a:cell,b:cell};
+      const direction=Math.atan2(b.y-a.y,b.x-a.x)+angle;
+      const t=i/count*tau;
+      const x=orbit?mid+Math.cos(t)*85:27+(i%columns+.5)*step+(stagger&&Math.floor(i/columns)%2?step*.16:0);
+      const y=orbit?mid+Math.sin(t)*85:27+(Math.floor(i/columns)+.5)*step;
+      ctx.save();ctx.translate(x,y);ctx.rotate(direction);
+      const glyph=pick([0,1,2,3]);
+      if(glyph===0){line([[-scale,scale],[0,0],[scale,scale*.4]],ink,weight);line([[0,0],[0,-scale]],ink,weight)}
+      if(glyph===1){arc(0,0,scale*.78,.2,Math.PI*1.6,ink,weight);line([[0,0],[scale,-scale]],accent,weight)}
+      if(glyph===2){polygon([[0,-scale],[scale,0],[0,scale],[-scale,0]],ink);dot(0,0,scale*.39,paper)}
+      if(glyph===3){line([[-scale,-scale],[-scale,scale],[scale,scale],[scale,-scale]],ink,weight);line([[-scale,0],[scale,0]],gold,weight)}
+      if(roll()<.65)dot(scale*.7,-scale*.8,Math.max(1.2,scale*.15),accent);
+      ctx.restore();
+    }
+  }else if(style===3){
+    // Geometric compositions range from spare hard-edge shapes to layered grids.
+    const count=pick([5,9,18,32]);
+    const layout=pick(['grid','diagonal','scattered']);
+    for(let i=0;i<count;i++){
+      let x=range(12,244),y=range(12,244),w=range(24,108)*density,h=w*range(.35,1.3);
+      if(layout==='grid'){const grid=Math.ceil(Math.sqrt(count));w=220/grid;x=18+(i%grid+.5)*w;y=18+(Math.floor(i/grid)+.5)*w;h=w}
+      if(layout==='diagonal'){x=18+i/count*220;y=x+range(-45,45)}
+      ctx.save();ctx.translate(x,y);ctx.rotate(layout==='grid'?pick([0,Math.PI/2]):range(-Math.PI,Math.PI));
+      const color=pick(colors),shape=pick([0,1,2,3,4]);
+      ctx.fillStyle=color;
+      if(shape===0)ctx.fillRect(-w/2,-h/2,w,h);
+      if(shape===1)dot(0,0,w*.46,color);
+      if(shape===2)polygon([[-w/2,h/2],[w/2,h/2],[range(-w/2,w/2),-h/2]],color);
+      if(shape===3){ctx.beginPath();ctx.arc(0,0,w*.5,0,Math.PI);ctx.fill()}
+      if(shape===4){for(let r=w*.16;r<w*.5;r+=weight+3)arc(0,0,r,0,tau,color,weight)}
+      ctx.restore();
+    }
+  }else if(style===4){
+    // Tessellated regions use the actual local Voronoi polygons.
+    const cells=[...new Set(passages.flat())];
+    const outline=roll()<.6;
+    for(const p of cells){
+      const vertices=[...new Set(p.sides.flatMap(e=>[e.a,e.b]))].sort((a,b)=>Math.atan2(a.y-p.y,a.x-p.x)-Math.atan2(b.y-p.y,b.x-p.x));
+      const points=vertices.map(v=>point(v.x,v.y));
+      polygon(points,pick(colors));
+      if(outline)line([...points,points[0]],paper,range(1.5,4));
+      if(roll()<.25)dot(...point(p.x,p.y),range(2,8),ink);
+    }
+    if(roll()<.65)for(const {points} of graph)line(points,ink,range(.8,2.6));
+  }else if(style===5){
+    // Harmonic curves encode the angular distribution of passages in a rosette.
+    const bearings=passages.slice(0,12).map(([a,b])=>Math.atan2(b.y-a.y,b.x-a.x));
+    const lobes=pick([3,4,5,6,7,9]),rings=pick([5,9,17,32]);
+    const eccentricity=range(.55,1.15),phase=range(0,tau),orbit=roll()<.35;
+    const drift=range(3,22);
+    for(let i=1;i<=rings;i++){
+      const points=[];
+      for(let t=0;t<=tau+.025;t+=.025){
+        const r=i/rings*110*(.65+.24*Math.cos(lobes*t+phase+i*.12)+.09*Math.sin(t*3+angle));
+        const cx=orbit?Math.sin(i*.7)*drift:0,cy=orbit?Math.cos(i*.7)*drift:0;
+        points.push([ox+cx+r*Math.cos(t),oy+cy+r*Math.sin(t)*eccentricity]);
+      }
+      line(points,pick(pigments),range(.8,2.6));
+    }
+    for(const bearing of bearings){const r=range(55,99);dot(ox+Math.cos(bearing)*r,oy+Math.sin(bearing)*r,range(1,4),accent)}
+  }else if(style===6){
+    // Layered fossils: broad translucent contours reveal older-looking traces.
+    for(let k=0;k<3;k++)for(const {points} of graph){
+      const dx=range(-8,8),dy=range(-8,8);
+      ctx.globalAlpha=range(.12,.4);
+      line(points.map(([x,y])=>[x+dx,y+dy]),pigments[k],range(5,22));
+    }
+    ctx.globalAlpha=.85;
+    for(const {points} of graph)line(points,ink,range(.7,1.8));
+  }else{
+    // A maze-derived musical score: each bearing becomes a vertical mark.
+    const count=pick([7,13,22,36]),gap=230/count,mode=roll()<.5;
+    const layout=pick(['vertical','horizontal','diagonal','radial']);
+    ctx.translate(mid,mid);
+    ctx.rotate(layout==='horizontal'?Math.PI/2:layout==='diagonal'?angle:0);
+    ctx.translate(-mid,-mid);
+    for(let i=0;i<count;i++){
+      const edge=graph[i%Math.max(1,graph.length)],a=edge?.a||cell,b=edge?.b||cell;
+      const bearing=Math.atan2(b.y-a.y,b.x-a.x)+angle,x=13+(i+.5)*gap,h=40+Math.abs(Math.sin(bearing))*170;
+      ctx.fillStyle=pick(pigments);
+      const y=mode?mid-h/2:range(12,80);
+      ctx.save();
+      if(layout==='radial'){
+        ctx.translate(mid,mid);ctx.rotate(i/count*tau);ctx.translate(-x,-mid);
+      }
+      ctx.fillRect(x-gap*range(.12,.45),y,gap*range(.18,.85),h);
+      if(roll()<.4)dot(x,y,Math.min(gap*.5,7),gold);
+      if(roll()<.6)line([[x,22],[x,234]],paper,range(.7,1.8));
+      ctx.restore();
+    }
+  }
+  ctx.restore();ctx.globalAlpha=1;
+  // Presentation varies too: thin frames, corner marks, or no ornament.
+  if(roll()<.3){ctx.strokeStyle=ink;ctx.lineWidth=1;ctx.strokeRect(margin-3,margin-3,size-2*margin+6,size-2*margin+6)}
+  if(roll()<.45)for(let i=0;i<32;i++)if(seed&(1<<i)){
+    ctx.fillStyle=ink;ctx.fillRect(18+i*6.8,245,3,2);
+  }
+  for(let i=0;i<1250;i++){
+    ctx.fillStyle=roll()<.5?'rgba(24,20,13,.04)':'rgba(255,255,255,.10)';
+    ctx.fillRect(roll()*size,roll()*size,1+roll()*2,1+roll()*2);
+  }
+}
+
 function WalkRenderer(canvas,isGarden=false) {
   const gl=canvas.getContext('webgl2',{alpha:false,antialias:true});
   if(!gl) throw Error('3D Walk needs WebGL 2. The map is still available.');
@@ -61,15 +292,19 @@ function WalkRenderer(canvas,isGarden=false) {
     layout(location=3) in vec4 tint;
     layout(location=4) in vec4 endpoints;
     layout(location=5) in vec4 normals;
+    layout(location=6) in vec4 gallery;
     uniform vec3 eye;
     uniform vec4 rotation;
     uniform vec2 lens;
     uniform bool baking;
     out vec4 pigment;
     out vec3 world,label,sun;
-    out vec2 N;
+    out vec2 N,muralUV;
+    flat out float muralLayer;
     void main(){
       label=tag; pigment=tint; N=normal; world=pos;
+      muralLayer=gallery.x;
+      muralUV=vec2(0.,0.);
       if(tag.x>0. && tag.z==0.){
         label=vec3(float(gl_VertexID%2),float(gl_VertexID/2),tag.x);
       }
@@ -79,6 +314,7 @@ function WalkRenderer(canvas,isGarden=false) {
         N=mix(normals.xy,normals.zw,pos.x);
         world=stone(p,N,pos.z);
         label.x=pos.z;
+        muralUV=vec2((mix(gallery.y,gallery.z,pos.x)-.5)*gallery.w+.5,(pos.z-.16)/.67);
       }${isGarden?`else if(label.z==1.){
         // Individual blades with splayed bases and bent tips. Each tuft
         // uses one instance and immutable seeds for the surrounding blades.
@@ -125,7 +361,14 @@ function WalkRenderer(canvas,isGarden=false) {
     }`);
   const fragment=common+`
     in vec3 world,label,sun;
-    in vec2 N;
+    in vec2 N,muralUV;
+    flat in float muralLayer;
+    uniform highp sampler2DArray murals;
+    vec3 wallArt(vec3 base){
+      if(muralLayer<1. || any(lessThan(muralUV,vec2(0.))) || any(greaterThan(muralUV,vec2(1.)))) return base;
+      vec3 art=texture(murals,vec3(muralUV.x,1.-muralUV.y,muralLayer-1.)).rgb;
+      return art*(.8+.2*base);
+    }
     in vec4 pigment;
     out vec4 color;
     uniform vec3 eye;
@@ -243,6 +486,7 @@ function WalkRenderer(canvas,isGarden=false) {
         const vec3 sweep=vec3(.27,.62,1.);
         c+=ice*.5*line+sweep*1.55*(.097*flash+.19*pulse+flash*(.84*dotField+.26*stripe));
         c+=vec3(.026)*exp(-abs(p.z-.38)*10.);
+        c=wallArt(c);
       }
       float mist=smoothstep(.85,4.2,dist);
       if(label.z> -3.5) mist*=.24;
@@ -302,7 +546,7 @@ function WalkRenderer(canvas,isGarden=false) {
         // Separate overlapping walls even when they face the same light.
         base*=.865+.135*smoothstep(.05,1.07,dist);
         base*=.69+.31*smoothstep(.0,.012,world.z);
-        base=mix(base,vec3(1.),top*.86);
+        base=mix(wallArt(base),vec3(1.),top*.86);
       }
       color=vec4(mix(base,paper,fog)+grain(gl_FragCoord.xy)*.009,1.);
     }`;
@@ -419,7 +663,7 @@ function WalkRenderer(canvas,isGarden=false) {
         float crown=smoothstep(.66,1.,label.x);
         float moss=smoothstep(.56,.74,mass*.53+mottled*.48+.14*(grit-.5)+crown*.32+.4*exp(-z*11.));
         vec3 green=mix(vec3(.095,.217,.107),vec3(.598,.682,.247),mottled*.65+grit*.35);
-        base=mix(rock,green,moss);
+        base=wallArt(mix(rock,green,moss));
         vec3 n=normalize(vec3(N,crown));
         float relief=.014*mass+.011*mottled+.002*layer+.0006*grit;
         vec3 displaced=world+n*relief;
@@ -497,6 +741,34 @@ function WalkRenderer(canvas,isGarden=false) {
   const plants=isGarden&&texture('plants',1,2048,1024);
   const plan=texture('plan',2,1024,1024),marks=texture('marks',3,1024,1024);
   const trails=texture('trails',4,1024,1024);
+  const muralTexture=gl.createTexture(),muralSlots=new Map();
+  const muralCapacity=64;
+  const muralCanvas=document.createElement('canvas');
+  muralCanvas.width=muralCanvas.height=256;
+  const muralContext=muralCanvas.getContext('2d');
+  gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_2D_ARRAY,muralTexture);
+  gl.uniform1i(uniform('murals'),6);
+  gl.texStorage3D(gl.TEXTURE_2D_ARRAY,9,gl.RGBA8,256,256,muralCapacity);
+  gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  function updateGalleries(galleries){
+    const keys=new Set(galleries.map(g=>g.key));
+    for(const key of muralSlots.keys()) if(!keys.has(key)) muralSlots.delete(key);
+    const used=new Set(muralSlots.values());
+    let changed=false;
+    gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_2D_ARRAY,muralTexture);
+    for(const gallery of galleries){
+      if(muralSlots.has(gallery.key))continue;
+      let slot=0;while(used.has(slot))slot++;
+      if(slot>=muralCapacity)break;
+      paintGallery(muralContext,gallery);
+      gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,0,slot,256,256,1,gl.RGBA,gl.UNSIGNED_BYTE,muralCanvas);
+      muralSlots.set(gallery.key,slot);used.add(slot);changed=true;
+    }
+    if(changed)gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+  }
   const baking=uniform('baking');
   const shadow=gl.createTexture(),target=gl.createFramebuffer();
   gl.activeTexture(gl.TEXTURE5);
@@ -644,15 +916,15 @@ function WalkRenderer(canvas,isGarden=false) {
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);
     gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
-    for(const i of [4,5]){
+    for(const i of [4,5,6]){
       gl.enableVertexAttribArray(i);
-      gl.vertexAttribPointer(i,4,gl.FLOAT,false,32,(i-4)*16);
+      gl.vertexAttribPointer(i,4,gl.FLOAT,false,48,(i-4)*16);
       gl.vertexAttribDivisor(i,1);
     }
     let count=0;
     return {
       set(data){
-        count=data.length/8;
+        count=data.length/12;
         gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
         gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.DYNAMIC_DRAW);
       },
@@ -695,11 +967,13 @@ function WalkRenderer(canvas,isGarden=false) {
     center={x:Math.round(pos.x),y:Math.round(pos.y)};
     model=maze;
     const {x,y}=center;
-    const data=[],caps=new Set(),dust=[],high=[],low=[],tufts=[];
+    const data=[],caps=new Set(),dust=[],high=[],low=[],tufts=[],galleries=[];
     localEdges.clear();
     for(const cell of field.nearby(center,5.4).sort((a,b)=>Maze.dist(center,a)-Maze.dist(center,b))){
       if(!(cell.i<maze.adj.length)||Maze.dist(center,cell)>6.1) continue;
       for(const e of cell.sides) localEdges.add(e);
+      const wall=galleryWall(cell,field,maze);
+      if(wall&&galleries.length<muralCapacity)galleries.push({...galleryData(cell,wall,field,maze),wall});
       if(!isGarden) continue;
       const roll=seeded(cell.i*9039+101);
       for(let i=0;i<12;i++){
@@ -710,13 +984,15 @@ function WalkRenderer(canvas,isGarden=false) {
       }
     }
     if(isGarden) motes.set(dust);
+    updateGalleries(galleries);
+    const galleryFaces=new Map(galleries.map(g=>[g.wall.id+':'+g.cell.i,g]));
     const c=plan.ctx;
     c.resetTransform();c.clearRect(0,0,1024,1024);
     const scale=1024/12;
     c.setTransform(scale,0,0,scale,512-x*scale,512-y*scale);
     c.beginPath();
-    function surface(a,b,n,m) {
-      data.push(a.x,a.y,b.x,b.y,n.x,n.y,m.x,m.y);
+    function surface(a,b,n,m,art=[0,0,0,0]) {
+      data.push(a.x,a.y,b.x,b.y,n.x,n.y,m.x,m.y,...art);
     }
     for(const e of localEdges) {
       if(maze.open.has(e.id)) continue;
@@ -725,12 +1001,20 @@ function WalkRenderer(canvas,isGarden=false) {
       caps.add(a);caps.add(b);
       const d=Maze.dist(p,q),n={x:(p.x-q.x)/d,y:(p.y-q.y)/d};
       const back={x:-n.x,y:-n.y};
-      if(!isGarden){surface(a,b,n,n);surface(a,b,back,back);continue}
+      function art(cell,normal,start=0,end=1){
+        const gallery=galleryFaces.get(e.id+':'+cell.i);
+        const slot=gallery&&muralSlots.get(gallery.key);
+        if(slot===undefined)return [0,0,0,0];
+        const forward=(b.x-a.x)*normal.y-(b.y-a.y)*normal.x>0;
+        return [slot+1,forward?start:1-start,forward?end:1-end,Math.max(1.14,width/.55)];
+      }
+      if(!isGarden){surface(a,b,n,n,art(p,n));surface(a,b,back,back,art(q,back));continue}
       const parts=Math.ceil(width*(Maze.dist(a,center)<3.6?14:5));
       let prev=a;
       for(let i=1;i<=parts;i++){
         const point=Maze.mix(a,b,i/parts);
-        surface(prev,point,n,n);surface(prev,point,back,back);
+        surface(prev,point,n,n,art(p,n,(i-1)/parts,i/parts));
+        surface(prev,point,back,back,art(q,back,(i-1)/parts,i/parts));
         prev=point;
       }
       const roll=seeded(17821*e.id+10001);
