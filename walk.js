@@ -24,7 +24,7 @@ function walkStep(field,maze,id,pos,dx,dy) {
   return {pos:next,id:nearest.i};
 }
 
-function Walk({read,move,takeOver,changeView,blocked,robot,robotDemo,toggleExplorer}) {
+function Walk({read,move,takeOver,changeView,viewChanged,blocked,robot,robotDemo,toggleExplorer}) {
   const garden=!robot && new URLSearchParams(location.search).get('garden')==='1';
   const main=document.querySelector('main'),footer=document.querySelector('footer');
   const panel=document.createElement('div');
@@ -131,6 +131,7 @@ function Walk({read,move,takeOver,changeView,blocked,robot,robotDemo,toggleExplo
     changeView();
     release();active=on;dirty=true;prevTime=0;
     document.body.classList.toggle('walking',on);
+    viewChanged?.(on);
     panel.hidden=!on;
     $('map').inert=on;
     mapButton.setAttribute('aria-pressed',!on);walkButton.setAttribute('aria-pressed',on);

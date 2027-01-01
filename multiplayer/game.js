@@ -304,6 +304,7 @@ function setAuto(value,mode=game.active.mode) {
   const p=game.active;
   release();
   keyboard=false;
+  if(online && p.auto!==value) online.activity(value?'explore':'manual');
   p.auto=value;
   p.mode=mode;
   p.queue=[];
@@ -444,6 +445,7 @@ const walk=new Walk({
     dirty=true;
   },
   takeOver() {if(game.active.auto||game.active.step) setAuto(false)},
+  viewChanged(on) {if(online) online.activity(on?'3d':'map')},
   changeView() {
     menu();release();keyboard=false;
     if(!game.active.auto) game.active.step=null;

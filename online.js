@@ -205,6 +205,7 @@ const Online=(()=>{
   }
 
   function start() {
+    engagement.visit('landing');
     const stopPreview=previewMaze();
     const input=$('nickname'),button=$('enter'),error=$('join-error');
     if(location.protocol==='file:') {
@@ -259,13 +260,15 @@ const Online=(()=>{
       select(game.index);
       requestAnimationFrame(tick);
       reportLevel();
+      engagement.visit('maze');
+      engagement.activity(token,'enter');
       window.addEventListener('online',sync);
       document.addEventListener('visibilitychange',sync);
       window.addEventListener('pagehide',sync);
       schedule(nextPoll);
     };
   }
-  return {start,animate,get blocked(){return blocked()},
+  return {start,animate,activity(kind){if(game) engagement.activity(token,kind)},get blocked(){return blocked()},
     move(to) {
       waiting=game.step(game.active,to);
       enqueue(to);

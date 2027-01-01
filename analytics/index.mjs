@@ -1,6 +1,7 @@
 // Neon Function "mazestats". Only this server receives DATABASE_URL.
 import { createHash } from 'node:crypto';
 import { neon } from '@neondatabase/serverless';
+import {recordEngagement,engagementDashboard} from './engagement.mjs';
 
 const origin = 'https://infinite-maze.danielfschmidt.com';
 const headers = {
@@ -55,15 +56,23 @@ async function dashboard(url, sql) {
   return Response.json({ ...totals[0], rows: rows.slice(0, size), more: rows.length > size }, { headers });
 }
 
-export function handler(connect) {
+export function handler(connect, site = origin) {
   return async function fetch(request) {
     const url = new URL(request.url);
-    if (url.pathname !== '/') return empty(404);
+    if (url.pathname !== '/' && url.pathname !== '/engagement') return empty(404);
     const source = request.headers.get('origin');
-    if (source !== origin && (source || request.method !== 'GET')) return empty(403);
+    if (source !== site && (source || request.method !== 'GET')) return empty(403);
     if (!accept()) return empty(429);
     try {
       const sql = connect();
+      if (url.pathname === '/engagement') {
+        if (request.method === 'POST') return empty(await recordEngagement(request,sql));
+        if (request.method === 'GET') {
+          const data = await engagementDashboard(url,sql);
+          return data ? Response.json(data,{headers}) : empty(400);
+        }
+        return empty(405);
+      }
       if (request.method === 'GET') return await dashboard(url, sql);
       if (request.method === 'POST') return await record(request, sql);
       return empty(405);
