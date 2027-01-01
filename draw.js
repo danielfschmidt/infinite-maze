@@ -7,6 +7,17 @@ const Art = (() => {
   function traceColor(generation) {
     if(generation<=palette.length) return palette[generation-1];
     const h=78+((generation-palette.length)*137.507764)%284;
+    return hueColor(h);
+  }
+  // Blue means "you" on each device. Keep other dots stable by player ID
+  // and skip the blue range when generating more colours for a large ladder.
+  function playerColor(id,self) {
+    if(self) return blue;
+    if(id<palette.length) return palette[id];
+    const h=78+((id-palette.length+1)*137.507764)%222;
+    return hueColor(h<196?h:h+60);
+  }
+  function hueColor(h) {
     return 'hsl('+h.toFixed(3)+' 80% '+(h<196?33:h<307?53:46)+'%)';
   }
   function traceOpacity(age) {
@@ -136,5 +147,5 @@ const Art = (() => {
     ctx.lineCap=ctx.lineJoin='round';ctx.strokeStyle=ink;ctx.lineWidth= .18;
     ctx.fillStyle=ink;ctx.fill(shape.fillets);ctx.stroke(shape.path);
   }
-  return {walls,paint,line,circle,player,target,ink,blue,paper,traceColor,traceOpacity,history};
+  return {walls,paint,line,circle,player,target,ink,blue,paper,playerColor,traceColor,traceOpacity,history};
 })();

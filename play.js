@@ -84,12 +84,12 @@ $('clear-trace').onclick=()=>highlight();
 function showStats(show) {
   statsPanel.hidden=!show;
   $('stats').setAttribute('aria-expanded',String(show));
-  if(show) revealGeneration();
+  if(show) {release();revealGeneration()}
   else if(statsPanel.contains(document.activeElement)) $('stats').focus();
 }
 $('stats').onclick=()=>showStats(statsPanel.hidden);
 $('close-stats').onclick=()=>showStats(false);
-canvas.addEventListener('pointerdown',()=>showStats(false));
+document.querySelector('main').addEventListener('pointerdown',()=>showStats(false),true);
 
 function revealGeneration() {
   if(!statsPanel.hidden) generations[maze.generation-1].row.scrollIntoView({block:'nearest'});
@@ -203,7 +203,7 @@ function solve() {
 }
 function advance(i,now) {
   if(!maze.adj[current].includes(i)) return;
-  const duration=automatic ? clamp(8200/maze.route.length,18,65) : drag ? 56 : 99;
+  const duration=walk.active ? 620 : automatic ? clamp(8200/maze.route.length,18,65) : drag ? 56 : 99;
   step={from:cells()[current],to:cells()[i],i,now,duration};
 }
 function arrive(now) {
@@ -311,7 +311,7 @@ window.addEventListener('keydown',e=>{
   if(e.code==='Space' && e.target.tagName!=='BUTTON' && e.target!==allTrails) {
     e.preventDefault(); if(!e.repeat) setAuto(!automatic);return;
   }
-  if(!(e.key in keys)||transition) return;
+  if(walk.active||!(e.key in keys)||transition) return;
   e.preventDefault();
   if(e.repeat) return;
   highlight();
@@ -325,7 +325,7 @@ window.addEventListener('keyup',e=>{
   pressed.delete(keys[e.key]);
   held=direction();dirty=true;
 });
-function release(){drag=held=pendingKey=null;pressed.clear()}
+function release(){walk.release();drag=held=pendingKey=null;pressed.clear()}
 window.addEventListener('blur',release);
 canvas.addEventListener('pointerdown',e=>{
   if(transition||e.button!==0) return;
@@ -456,6 +456,30 @@ function draw(now) {
   }
   Art.player(ctx,player,step?radius*.82:radius,color);
 }
+const walk=new Walk({
+  read() {
+    return {field,maze,shape,owner:trail,id:current,trail,color,goal:cells()[maze.goal],peers:[],
+      step,position:player,auto:automatic,style:highlighted,
+      layers:allTrails.checked ? layers.map(layer=>({...layer,
+        opacity:highlighted ? (highlighted===layer.generation?1:.09) : layer.opacity})) : null};
+  },
+  move(i,now) {
+    step={i,to:cells()[i]};
+    arrive(now);
+    follow();dirty=true;
+  },
+  takeOver() {
+    if(automatic) setAuto(false);
+    highlight();
+    step=null;player=cells()[current];
+  },
+  changeView() {
+    showStats(false);release();keyboard=false;
+    if(!automatic) {step=null;player=cells()[current]}
+    dirty=true;
+  },
+  blocked:()=>!!transition || !statsPanel.hidden
+});
 function tick(now) {
   if(transition) {animateChange(now);dirty=true}
   else {
@@ -484,7 +508,12 @@ function tick(now) {
       follow();dirty=true;
     }
   }
-  if(dirty) {draw(now);dirty=false}
+  if(walk.update(now)) dirty=true;
+  if(dirty) {
+    if(walk.active) walk.draw();
+    else draw(now);
+    dirty=false;
+  }
   requestAnimationFrame(tick);
 }
 layout();newMaze();

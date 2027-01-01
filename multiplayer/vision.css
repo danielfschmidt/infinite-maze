@@ -1,0 +1,56 @@
+#sensor,#walk.robot [hidden]{display:none}
+#walk.robot{--edge:#27282135;--glass:#faf9f5fa;background:var(--paper)}
+.robot #sensor{display:block;position:absolute;inset:0;pointer-events:none;color:var(--ink);font:12px/1.45 Menlo,monospace}
+#walk.robot :is(#wide,#tracks,#stick,#inset,#pilot,#weights){background:var(--glass);border:1px solid var(--edge);color:var(--ink);box-shadow:0 3px 14px #11171429,0 1px 3px #1117140a}
+#walk.robot #inset{width:clamp(115px,18vh,172px);border:2px solid #27282144}
+#walk.robot :is(#wide,#tracks):hover,#pilot button:hover,#inspect[aria-expanded=true]{background:#ebeae4}
+#walk.robot #tracks[aria-pressed=true],#pilot #run-robot{background:var(--blue);color:white}
+.robot #stick i{background:var(--blue)}
+#telemetry{position:absolute;display:grid;gap:2px;background:#faf9f5f2;box-shadow:0 2px 8px #14181b1a;border:1px solid #2225241a;border-radius:10px;left:22px;top:16px;padding:8px 12px}
+#sensor-cell{color:#515862;white-space:pre;font-size:11px;text-transform:uppercase;letter-spacing:1px}
+#mode{font:550 19px -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:-.4px}
+#goal-range{position:absolute;top:16px;left:50%;transform:translateX(-50%);letter-spacing:.4px;white-space:pre;display:flex;align-items:center;gap:9px;font-size:13px;background:var(--glass);border:1px solid var(--edge);border-radius:24px;padding:7px 14px 7px 18px}
+#goal-range::before{content:'';width:6px;height:6px;background:var(--orange);box-shadow:0 0 0 2px var(--paper),0 0 0 4px var(--orange);border-radius:50%;margin-right:4px}
+#sight{position:absolute;top:50%;left:50%;width:5px;height:5px;transform:translate(-50%,-50%);border-radius:50%;background:#fff;box-shadow:0 0 0 1px #12182099}
+#sight::after{content:'';position:absolute;inset:-8px;border:1px solid #fff9;border-radius:50%;box-shadow:0 0 0 1px #12182077}
+.signal{--stem:clamp(45px,10vh,98px);position:absolute;transform:translate(-50%,calc(-100% - var(--stem)));background:var(--glass);border:1px solid currentColor;box-shadow:0 3px 14px #11171429,0 1px 3px #1117140a;border-radius:10px;display:flex;align-items:center;gap:11px;padding:11px 15px 11px 12px;white-space:nowrap}
+.preferred{color:var(--blue)}
+.signal b{display:grid;place-items:center;width:28px;height:28px;font:600 16px Menlo,monospace;border:1px solid;border-radius:50%}
+.signal.preferred b{background:var(--blue);border-color:var(--blue);color:white}
+.signal strong{font:600 15px -apple-system,BlinkMacSystemFont,sans-serif}
+.signal small{display:block;font-size:11px;color:#4c514d;margin-top:4px}
+.signal::before,.signal::after{content:'';position:absolute;left:calc(50% + var(--tip));top:100%;background:currentColor}
+.signal::before{height:var(--stem);width:1px}
+.signal::after{top:calc(100% + var(--stem));border-radius:50%;width:8px;height:8px;transform:translate(-50%,-50%);box-shadow:0 0 0 4px var(--paper),0 0 0 5px currentColor}
+#pilot,#weights{position:absolute;bottom:25px;left:50%;transform:translateX(-50%);display:flex;border-radius:34px;padding:5px;pointer-events:auto}
+#pilot button{border:none;color:var(--ink);font:550 14px -apple-system,BlinkMacSystemFont,sans-serif;white-space:nowrap;height:40px}
+#pilot #run-robot:hover{background:#1645db}
+#weights{bottom:90px;flex-direction:column;gap:6px;border-radius:12px;padding:15px}
+#weights div{display:grid;grid-template-columns:28px repeat(5,60px);text-align:right}
+#weights div:first-child{font-size:11px;color:#4c514d}
+@media(max-width:730px),(max-height:500px){
+ #walk.robot #inset{width:92px;right:12px;bottom:12px}
+ #telemetry{left:12px;top:10px;padding:5px 9px;gap:0}
+ #mode{font-size:16px}
+ #sensor-cell{font-size:10px}
+ #goal-range{left:auto;right:58px;top:10px;transform:none;font-size:11px;letter-spacing:0;height:35px;padding:0 10px 0 13px;gap:6px;white-space:normal}
+ .signal{gap:6px;padding:7px;--stem:45px}
+ .signal b{width:19px;height:19px;font-size:12px}
+ .signal strong{font-size:12px}
+ .signal small{font-size:9px}
+ #pilot{bottom:19px;padding:3px}
+ #pilot button{padding:0 10px;font-size:12px;height:36px;gap:4px}
+ #weights div{grid-template-columns:26px repeat(5,50px);font-size:11px}
+ #weights{bottom:125px;padding:9px}
+ #walk.robot #tracks{top:68px;bottom:auto;left:14px;width:36px;height:36px}
+}
+@media(max-width:530px){
+ #pilot{bottom:128px}
+ #weights{bottom:181px}
+ #walk.robot #stick{bottom:12px;left:14px;width:94px;height:94px}
+}
+@media(max-width:389px){
+ #goal-range{font-size:10px}
+ #telemetry{top:51px}
+ #walk.robot #tracks{top:109px}
+}

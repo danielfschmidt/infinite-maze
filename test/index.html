@@ -10,6 +10,8 @@
   <link rel="icon" href="../mark.svg">
   <link rel="stylesheet" href="../style.css">
   <link rel="stylesheet" href="multiplayer.css?gestures=1">
+  <link rel="stylesheet" href="../walk.css">
+  <link rel="stylesheet" href="vision.css">
 </head>
 <body>
   <header>
@@ -100,8 +102,11 @@
     <form method="dialog"><button value="cancel" autofocus>Cancel</button><button value="new">New maze</button></form>
   </dialog>
   <script src="../maze.js?shared=1"></script>
-  <script src="../draw.js"></script>
-  <script src="world.js"></script>
-  <script src="game.js?gestures=1"></script>
+  <script src="../draw.js?walk=1"></script>
+  <script src="../walk-render.js"></script>
+  <script src="vision.js"></script>
+  <script src="../walk.js"></script>
+  <script src="world.js?walk=1"></script>
+  <script src="game.js?walk=1"></script>
 </body>
 </html>

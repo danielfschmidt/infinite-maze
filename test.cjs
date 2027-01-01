@@ -16,6 +16,13 @@ const Art=runInNewContext(readFileSync(require.resolve('./draw.js'),'utf8')+';Ar
   {Maze,Path2D:WallPath});
 
 assert.equal(new Set(Array.from({length:100},(_,i)=>Art.traceColor(i+1))).size,100);
+const peers=new Set();
+for(let id=1;id<=100;id++) {
+  assert.equal(Art.playerColor(id,true),Art.blue);
+  peers.add(Art.playerColor(id,false));
+}
+assert.equal(peers.size,100);
+assert(!peers.has(Art.blue));
 assert(Art.traceOpacity(1)>Art.traceOpacity(5) && Art.traceOpacity(100)>0);
 // Two opposite walks should share one passage while drawing separate lines.
 const a={i:0,x:0,y:0}, b={i:1,x:1,y:0};

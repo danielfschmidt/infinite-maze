@@ -31,6 +31,8 @@
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="multiplayer/multiplayer.css?gestures=1">
   <link rel="stylesheet" href="online.css?explore=1">
+  <link rel="stylesheet" href="walk.css">
+  <link rel="stylesheet" href="multiplayer/vision.css">
 </head>
 <body class="joining">
   <section id="welcome" aria-labelledby="welcome-title">
@@ -102,10 +104,13 @@
     </div>
   </footer>
   <script src="maze.js?shared=1"></script>
-  <script src="draw.js"></script>
-  <script src="multiplayer/world.js"></script>
+  <script src="draw.js?walk=1"></script>
+  <script src="walk-render.js"></script>
+  <script src="walk.js"></script>
+  <script src="multiplayer/world.js?walk=1"></script>
+  <script src="multiplayer/vision.js"></script>
   <script src="sessions.js"></script>
   <script src="online.js?motion=1"></script>
-  <script src="multiplayer/game.js?motion=1"></script>
+  <script src="multiplayer/game.js?walk=1"></script>
 </body>
 </html>

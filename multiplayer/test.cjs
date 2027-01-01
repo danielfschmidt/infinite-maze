@@ -91,6 +91,33 @@ for(const [seed,aspect] of [[37,.58],[230,1.35],[423,2.4]]) {
   assert.equal(w.goals.length,2);
 }
 
+// Robot vision must report exactly the draw used by the explorer. Reading
+// its observations may neither change the choice nor consume extra rolls.
+{
+  const w=new World(6,1.86);
+  const path=w.route(w.active);
+  solve(w,w.active);
+  const p=w.add();
+  for(const i of path.slice(0,47)) w.move(p,i);
+  for(const show of [true,false]){
+    w.showTraffic=show;
+    let n=0;
+    const roll=()=>[.24,.57,.62,.1][n++];
+    const expected=w.explore(p,roll),count=n;
+    n=0;
+    const trace=[];
+    assert.deepEqual(w.explore(p,roll,trace),expected);
+    assert.equal(n,count);
+    assert.equal(trace.length,2);
+    assert.equal(trace.some(arm=>arm.gold>0),show);
+    for(const a of trace){
+      assert(a.path.length<=3 && a.first===a.path[0]);
+      assert.equal(a.score,.5*a.closer+a.gold+a.luck-(a.blocked?6:0));
+    }
+    assert.equal(trace.sort((a,b)=>b.score-a.score)[0].first,expected.to);
+  }
+}
+
 // Find two different valid solutions. Walk the shorter branch, close a
 // loop via the longer one, then deliberately finish along the longer one.
 {

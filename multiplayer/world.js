@@ -72,7 +72,7 @@ const SharedWorld = (() => {
     }
     // The explorer can see the orange dot and a few steps around a bend.
     // It chooses just one exit, never consulting the solution or distance map.
-    explore(p,random=Math.random) {
+    explore(p,random=Math.random,trace=null) {
       const from=p.trail.at(-1), back=p.trail.at(-2), goal=this.target(p);
       const size=this.size(p), cells=this.field.cells;
       const exits=id=>this.map.adj[id].filter(i=>i<size);
@@ -90,7 +90,9 @@ const SharedWorld = (() => {
       let to=fresh[0], best=-Infinity;
       if(fresh.length>1) for(const first of fresh) {
         let prev=from, tip=first, blocked=false;
+        const path=trace && [];
         for(let depth=1;depth<=3;depth++) {
+          if(trace) path.push(tip);
           const onward=exits(tip).filter(i=>i!==prev);
           if(onward.includes(goal)) return {to:first,delay:90,duration:85};
           blocked=!onward.length || onward.every(i=>p.seen.has(i));
@@ -101,8 +103,10 @@ const SharedWorld = (() => {
         const closer=maze.dist(cells[from],cells[goal])-maze.dist(cells[tip],cells[goal]);
         const count=this.showTraffic ? this.traffic.get(this.passage(from,first))||0 : 0;
         // A successful route might lead to a different goal.
-        const score=.5*closer+.32*Math.min(4,Math.log2(1+count))+
-          random()*3-(blocked?6:0);
+        const gold=.32*Math.min(4,Math.log2(1+count)),luck=random()*3;
+        const score=.5*closer+gold+luck-(blocked?6:0);
+        // The viewer consumes the actual observations and draw, never a reroll.
+        if(trace) trace.push({first,path,blocked,closer,count,gold,luck,score});
         if(score>best) {best=score;to=first}
       }
       return {to,delay:fresh.length>1?130+random()*260:0,duration:76+random()*24};

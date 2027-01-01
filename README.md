@@ -1,5 +1,19 @@
 # Infinite Maze
 
+## 3D Walk
+
+Choose **3D Walk** in the footer or press **V** to enter the maze at your current location. **M**, **Esc**, or a tap on the round plan returns you to the map. You can switch during automatic play, which slows to walking pace in 3D. For a local game, open [multiplayer/index.html](multiplayer/index.html) in a WebGL 2 browser. Add `#walk` to the URL to start in 3D.
+
+Hold **↑** to walk forward or **↓** to back up. Use **←** and **→** to turn in place or steer while moving. **W** moves forward, **S** backs up, and **A** and **D** sidestep. You can also use the touch stick to move and drag or press **Q** and **E** to turn. The round map turns with you. An orange arrow at the edge points toward a distant goal, even through walls. When the goal fits on the map, a bullseye shows its location. Press **H** or use the expand button to hide or restore the header and footer.
+
+Press **F** or tap the eye to look down. In multiplayer, you always appear blue on both maps. Your current route is blue and each completed solution adds gold wear to the passages it uses. The wear grows wider and stronger at 1, 3, 8, 16 and 32 solutions. Turning off **Show shared solutions** in Stats hides the gold on the ground and round map while preserving your own trail. The full map keeps its continuous trails and tap-to-return controls.
+
+In multiplayer, 3D Walk uses robot vision. Open `multiplayer/?robot=1#walk` for a temporary example at a fork with one prior solution. It never reads or writes your local save. **Run explorer** starts Auto-explore. Projected routes and the scanning sweep only appear during Auto-explore. Pausing or taking control clears them and keeps the wall texture and worn ground. At forks, **Scores** breaks down each choice using distance, successful routes, randomness and the penalty for a blocked branch. The solid blue line shows the selected route. Dashed lines show alternatives. The small map shows explored passages and the current lookahead. Use **H** for the normal header and footer.
+
+For comparison, `solo.html?garden=1#walk` opens the garden prototype with a north-up map and compass.
+
+Run `node test/walk.cjs` to check collisions, passage traversal, goal changes and restored routes.
+
 ## Shared multiplayer
 
 Drag your dot toward the orange goal. Pinch to zoom and move both fingers together to pan. While zoomed in, you can also pan by dragging away from your dot. Click or tap your trail to return to a spot you visited this level. The arrow keys still work and reveal direction hints when you use them.

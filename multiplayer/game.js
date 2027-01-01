@@ -6,6 +6,7 @@ const {mix,dist}=Maze;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x));
 const ease=t=>t*t*(3-2*t);
+const robotDemo=!online && new URLSearchParams(location.search).get('robot')==='1';
 const storageKey='infinite-maze.local.v2';
 const playerName=i=>{
   if(online) return game.players[i].name;
@@ -13,7 +14,7 @@ const playerName=i=>{
   for(++i;i>0;i=Math.floor((i-1)/26)) letters=String.fromCharCode(65+(i-1)%26)+letters;
   return 'Player '+letters;
 };
-const tint=i=>Art.traceColor(online ? game.players[i].id : i+1);
+const tint=i=>Art.playerColor(online ? game.players[i].id : i+1,i===game.index);
 const cells=()=>game.field.cells;
 const autoModes=online?['explore']:['explore','solve'];
 const playIcons=Object.fromEntries(autoModes.map(mode=>[mode,$(mode).innerHTML]));
@@ -32,7 +33,7 @@ function warn(text) {
   $('warning').textContent=text;
 }
 function save() {
-  if(online) return;
+  if(online || robotDemo) return;
   clearTimeout(saveTimer);
   saveTimer=null;
   if(keepOldSave) return;
@@ -42,7 +43,7 @@ function save() {
   } catch {warn('Unable to save in this browser')}
 }
 function saveSoon() {
-  if(online) return;
+  if(online || robotDemo) return;
   saveTimer??=setTimeout(save,500);
 }
 function announce(text) {
@@ -55,6 +56,17 @@ function freshWorld() {
   return new SharedWorld(seed,clamp(width/height*.97,.58,2.5));
 }
 function loadWorld() {
+  if(robotDemo) {
+    // A reproducible fork, isolated from browser saves. The second explorer
+    // knows the prefix it walked and one previous solution's shared wear.
+    const demo=new SharedWorld(6,1.86),leader=demo.active;
+    const path=demo.route(leader);
+    for(const id of path) demo.move(leader,id);
+    const robot=demo.add();
+    for(const id of path.slice(0,47)) demo.move(robot,id);
+    robot.mode='explore';
+    return demo;
+  }
   try {
     const data=localStorage.getItem(storageKey);
     if(data) return SharedWorld.load(data);
@@ -252,6 +264,7 @@ function historyForActive() {
 }
 function select(i) {
   if(online && i!==game.index) return;
+  walk.reset();
   menu();
   release();
   keyboard=false;
@@ -327,7 +340,7 @@ if(!online) {
 function advance(p,i,now,pace) {
   const from=p.trail.at(-1);
   if(i>=game.size(p) || !game.map.adj[from].includes(i)) return;
-  const duration=pace ?? (p.auto ? clamp(8200/p.routeLength,18,65) : drag ? 56 : 99);
+  const duration=walk.active && p===game.active ? 620 : pace ?? (p.auto ? clamp(8200/p.routeLength,18,65) : drag ? 56 : 99);
   p.step={from:cells()[from],to:cells()[i],i,now,duration};
   dirty=true;
 }
@@ -371,8 +384,10 @@ function movePlayer(p,now) {
     let next=null;
     if(p.auto && now>=p.wait) {
       if(p.mode==='explore') {
-        const {to,delay,duration}=game.explore(p);
-        advance(p,to,now+delay,duration);
+        const vision=walk.active && walk.vision && p===game.active;
+        const plan=vision?walk.vision.plan(game,p,true):game.explore(p);
+        advance(p,plan.to,now+plan.delay,plan.duration);
+        if(vision) p.step.plan=plan;
       } else {
         if(!p.queue.length) {
           p.queue=game.route(p);
@@ -400,6 +415,43 @@ function movePlayer(p,now) {
     if(p.auto && p.queue.length) advance(p,p.queue.shift(),Math.max(start+duration,now-100));
   }
 }
+const walk=new Walk({
+  robotDemo,
+  robot:RobotVision,
+  toggleExplorer(){menu();setAuto(!game.active.auto,'explore')},
+  read() {
+    if(!game || !maze) return;
+    const p=game.active;
+    const peers=[];
+    const now=performance.now();
+    game.players.forEach((other,i)=>{
+      if(other===p || (online && !other.present) || other.trail.at(-1)>=maze.adj.length || other.step?.i>=maze.adj.length) return;
+      peers.push({...position(other,now),color:tint(i)});
+    });
+    return {game,field:game.field,maze,shape,owner:p,id:p.trail.at(-1),trail:p.trail,explored:p.explored,
+      auto:p.auto,position:position(p,now),step:p.step,color:tint(game.index),
+      goal:cells()[game.target(p)],peers,traffic:game.showTraffic?game.traffic:null,crossings:game.crossings,
+      layers:$('all-trails').checked?historyLayers:null,openings:$('openings').checked?
+        game.shortcuts.map(id=>game.field.edges[id]):null};
+  },
+  move(i,now) {
+    if(online) online.move(i);
+    else {
+      const result=game.move(game.active,i);
+      if(result) finish(game.active,result,now);
+      else saveSoon();
+    }
+    dirty=true;
+  },
+  takeOver() {if(game.active.auto||game.active.step) setAuto(false)},
+  changeView() {
+    menu();release();keyboard=false;
+    if(!game.active.auto) game.active.step=null;
+    dirty=true;
+  },
+  blocked:()=>!game || !!openMenu || online?.blocked || !!transition || $('confirm')?.open
+});
+
 function tick(now) {
   if(online?.animate(now)) dirty=true;
   if(!$('confirm')?.open) {
@@ -418,13 +470,14 @@ function tick(now) {
       }
     }
   }
+  if(walk.update(now)) dirty=true;
   if(openingPulse) {
     if(now-openingPulse.start>=2900) openingPulse=null;
     dirty=true;
   }
   // The wash changes very slowly. Leave the canvas idle when it's hidden
   // or reduced motion is requested, and keep input at full frame rate.
-  if(game.showTraffic && shape.wash?.lights.length && !reduced.matches &&
+  if(!walk.active && game.showTraffic && shape.wash?.lights.length && !reduced.matches &&
       !document.hidden && !$('confirm')?.open && now-lastLight>=100) {
     lastLight=now;
     dirty=true;
@@ -432,8 +485,9 @@ function tick(now) {
   if(dirty) {
     current=game.active.trail.at(-1);
     player=position(game.active,now);
-    if(game.active.step && !transition) follow();
-    draw(now);
+    if(!transition && (game.active.step || walk.active)) follow();
+    if(walk.active) walk.draw();
+    else draw(now);
     dirty=false;
   }
   requestAnimationFrame(tick);
@@ -509,7 +563,7 @@ window.addEventListener('keydown',e=>{
     if(!e.repeat) setAuto(!game.active.auto);
     return;
   }
-  if(!Object.hasOwn(keys,e.key)||transition) return;
+  if(walk.active||!Object.hasOwn(keys,e.key)||transition) return;
   e.preventDefault();
   if(e.repeat) return;
   preview(null);
@@ -552,6 +606,7 @@ function preview(to,hover=false) {
   if(returnPreview!==to) {returnPreview=to;dirty=true}
 }
 function release(){
+  walk.release();
   drag=held=pendingKey=null;
   touches.clear();
   pinch=null;
