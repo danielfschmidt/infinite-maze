@@ -10,8 +10,13 @@
       credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(18000)});
     if(!response.ok) throw Error();
     const j=Journey.restore(await response.json());
-    title.textContent='Level '+j.level+' complete'+(j.score==null?'':' · '+j.score+'% efficiency');
-    document.title=title.textContent+' · Infinite Maze';
+    title.textContent='Level '+j.level+' complete';
+    document.title=title.textContent+(j.score==null?'':' · '+j.score+'% efficiency')+' · Infinite Maze';
+    if(j.score!=null) {
+      const score=document.createElement('span');
+      score.textContent=j.score+'% efficiency';
+      title.append(' ',score);
+    }
     const section=document.querySelector('section');
     section.hidden=false;
     Journey.player(section,j,j.heat);

@@ -13,19 +13,12 @@ const Journey=(()=>{
 
   // Old saves have the successful route but no record of the side trips.
   function results(j) {
-    const rows=[],routes=[],heat=new Map(),fallback=new Map();
+    const heat=new Map(),fallback=new Map();
     const add=(map,id,n=1)=>map.set(id,(map.get(id)||0)+n);
-    game.players.forEach((p,i)=>{
+    game.players.forEach(p=>{
       const run=p.walks?.[j.level-1],route=run?.route??p.completed[j.level-1];
       if(!run && !route) return;
-      if(route?.length>1) {
-        const best=run?.best??(j.shortest.length-1);
-        routes.push({name:playerName(i),me:p===game.active,score:Math.round(100*best/(route.length-1))});
-      }
-      if(run?.efficiency!=null) {
-        rows.push({name:playerName(i),score:run.efficiency,me:p===game.active});
-        if(p===game.active) j.score=run.efficiency;
-      }
+      if(p===game.active && run?.efficiency!=null) j.score=run.efficiency;
       if(run?.passages) for(const id of run.passages) add(heat,id);
       else if(route) {
         const ids=new Set(route.slice(1).map((to,k)=>game.passage(route[k],to)));
@@ -33,18 +26,7 @@ const Journey=(()=>{
         if(!run?.recorded) for(const id of ids) add(heat,id);
       }
     });
-    rankRows(rows);
-    rankRows(routes);
-    return {rows,routes,heat,fallback};
-  }
-
-  function rankRows(rows) {
-    rows.sort((a,b)=>b.score-a.score);
-    let rank=0;
-    rows.forEach((row,i)=>{
-      if(row.score!==rows[i-1]?.score) rank=i+1;
-      row.rank=rank;
-    });
+    return {heat,fallback};
   }
 
   function paint(canvas,j,stage,t,heat) {
@@ -175,8 +157,8 @@ const Journey=(()=>{
   }
 
   function show(j,auto,expand) {
-    const {rows,routes,heat,fallback}=results(j);
-    const routeScore=routes.find(row=>row.me)?.score;
+    const {heat,fallback}=results(j);
+    const routeScore=Math.round(100*(j.shortest.length-1)/(j.route.length-1));
     const dialog=document.createElement('dialog');
     dialog.id='journey';dialog.setAttribute('aria-labelledby','victory');
     dialog.innerHTML=`
@@ -196,37 +178,10 @@ const Journey=(()=>{
         <button class="share">Copy text</button>
       </div>
       <div role="status"></div>
-      <div class="board"><h3>Level ${j.level} leaderboard</h3>
-        <div class="ranking"><button>Full walk</button><button>Final route</button></div>
-        <ol aria-label="Rankings"></ol><small></small></div>
       ${auto?'<button class="stay"></button>':''}`;
     const find=s=>dialog.querySelector(s),status=find('[role=status]');
-    const list=find('ol');
-    const [full,final]=dialog.querySelectorAll('.ranking button');
-    function board(byRoute) {
-      full.setAttribute('aria-pressed',String(!byRoute));
-      final.setAttribute('aria-pressed',String(byRoute));
-      list.replaceChildren();
-      for(const row of byRoute?routes:rows) {
-        const li=document.createElement('li');
-        if(row.me) li.className='me';
-        for(const label of [row.rank,row.me?'You':row.name,row.score+'%']) {
-          const span=document.createElement('span');span.textContent=label;li.append(span);
-        }
-        list.append(li);
-      }
-      find('.board small').textContent=byRoute
-        ? 'All finishers · excludes backtracking and side trips'
-        : 'Includes detours · only walks with recorded steps';
-      const me=list.querySelector('.me');
-      list.scrollTop=me?Math.max(0,me.offsetTop-list.clientHeight+me.offsetHeight):0;
-    }
-    full.hidden=!rows.length;
-    full.onclick=()=>{pause();board(false)};
-    final.onclick=()=>{pause();board(true)};
     document.body.append(dialog);
     dialog.showModal();
-    board(routes.length>rows.length);
     let timer,seconds=15,stopped=false;
     function pause() {
       clearInterval(timer);find('.stay')?.remove();
@@ -280,8 +235,6 @@ const Journey=(()=>{
         return box.value;
       }).catch(error=>{pending=null;throw error});
     }
-    list.addEventListener('wheel',pause);
-    list.addEventListener('touchstart',pause,{passive:true});
     box.onfocus=pause;
     box.oncopy=()=>prepare().catch(()=>{status.textContent='Link unavailable. Try Copy text again.'});
     share.onclick=async()=>{
