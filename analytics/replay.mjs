@@ -29,7 +29,9 @@ export async function saveReplay(sql,input,production,reply,fail) {
       return fail('Unknown result',403);
     revision=row.revision;
   }
-  const id=randomBytes(12).toString('base64url');
+  // The read-only preview can display a URL before the player opts to publish.
+  const id=input.replayId??randomBytes(12).toString('base64url');
+  if(typeof id!=='string'||!/^[A-Za-z0-9_-]{16}$/.test(id)) return fail('Invalid replay ID');
   const [saved]=await sql`INSERT INTO public.maze_replays(id,solution,snapshot)
     VALUES (${id},${revision},${JSON.stringify(data)}::jsonb)
     ON CONFLICT (solution) DO UPDATE SET solution=excluded.solution RETURNING id`;

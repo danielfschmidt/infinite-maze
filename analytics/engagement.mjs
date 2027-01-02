@@ -19,12 +19,15 @@ export async function recordEngagement(request, sql) {
       VALUES (${hash(visit)},${hash(visitor)},${stage}) ON CONFLICT DO NOTHING`;
     return 204;
   }
-  if (['enter','explore','manual','3d','map'].includes(kind) && typeof token === 'string' && key.test(token) && typeof event === 'string' && eventKey.test(event)) {
-    const rows = await sql`INSERT INTO public.maze_activity (player,kind,event_key)
-      SELECT id,${kind},${hash(token + event)} FROM public.maze_players WHERE key_hash=${hash(token)}
+  if (['enter','explore','manual','3d','map','copy_text'].includes(kind) && typeof token === 'string' && key.test(token) && typeof event === 'string' && eventKey.test(event)) {
+    const level=kind==='copy_text'?data.level:null;
+    if(kind==='copy_text' && (!Number.isSafeInteger(level)||level<1||level>2147483647)) return 400;
+    const rows = await sql`INSERT INTO public.maze_activity (player,kind,event_key,level)
+      SELECT id,${kind},${hash(token + event)},${level}::integer FROM public.maze_players
+      WHERE key_hash=${hash(token)} AND solved>=${level??0}
       ON CONFLICT (event_key) DO NOTHING RETURNING id`;
     if (!rows.length) {
-      const [player] = await sql`SELECT id FROM public.maze_players WHERE key_hash=${hash(token)}`;
+      const [player] = await sql`SELECT id FROM public.maze_players WHERE key_hash=${hash(token)} AND solved>=${level??0}`;
       if (!player) return 403;
     }
     return 204;

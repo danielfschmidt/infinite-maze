@@ -293,6 +293,10 @@ console.log('Exploration, shared goals, boundaries, paths, shortcuts, private tr
   const {readFileSync}=require('node:fs');
   const Journey=runInNewContext(readFileSync(require.resolve('../journey.js'),'utf8')+';Journey',
     {Maze,Path2D:class {moveTo(){} lineTo(){}}});
+  for(const ordinal of ['1st','2nd','3rd','4th','11th','12th','13th','21st','22nd','23rd','111th','112th','113th','121st']) {
+    assert.equal(Journey.shareText(parseInt(ordinal),5,'https://example.org/'),
+      `I was the ${ordinal} explorer to finish level 5 of Infinite Maze!\n\nSee my journey → https://example.org/`);
+  }
   let w=new World(39,1.4);
   const first=w.route(w.active)[0];
   w.move(w.active,first);

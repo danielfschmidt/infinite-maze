@@ -14,11 +14,12 @@ function addRow(event) {
   const icon = document.createElement('span');
   icon.className = 'event-icon ' + event.kind;
   icon.setAttribute('aria-hidden','true');
-  icon.textContent = ({signup:'+',enter:'↗',level:'✓',explore:'◎',manual:'↖','3d':'◈',map:'▧'})[event.kind] || '·';
+  icon.textContent = ({signup:'+',enter:'↗',level:'✓',explore:'◎',manual:'↖','3d':'◈',map:'▧',copy_text:'⧉'})[event.kind] || '·';
   const message = document.createElement('span');
   const name = document.createElement('strong');
   name.textContent = event.name;
-  const action = event.kind === 'level' ? 'completed goal ' + event.level : descriptions[event.kind];
+  const action = event.kind === 'level' ? 'completed goal ' + event.level
+    : event.kind==='copy_text' ? 'clicked Copy text for level '+event.level : descriptions[event.kind];
   message.append(name,' ' + (action || 'played'));
   const time = document.createElement('time');
   time.dateTime = event.time;

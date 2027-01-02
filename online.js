@@ -138,7 +138,7 @@ const Online=(()=>{
       game.contribute(e.route);
       // Score the saved route before expansion can open new shortcuts.
       const best=Maze.search(game.map.adj,e.route[0],game.sizes[e.level-1]).d[e.route.at(-1)];
-      (p.walks??=[])[e.level-1]={efficiency:e.efficiency,recorded:e.recorded,route:e.route,best};
+      (p.walks??=[])[e.level-1]={efficiency:e.efficiency,recorded:e.recorded,route:e.route,best,revision:e.revision};
       if(p===me) p.completed.push(e.route);
       else p.completed.length=e.level;
       if(discovered) game.expand(index,e.route);
@@ -275,7 +275,7 @@ const Online=(()=>{
     };
   }
   return {start,animate,heat:level=>request({heat:level}),
-    share:card=>Journey.publish(endpoint,{...card,token}),activity(kind){if(game) engagement.activity(token,kind)},get blocked(){return blocked()},
+    share:card=>Journey.publish(endpoint,{...card,token}),activity(kind,level){if(game) engagement.activity(token,kind,level)},get blocked(){return blocked()},
     move(to) {
       waiting=game.step(game.active,to);
       enqueue(to);

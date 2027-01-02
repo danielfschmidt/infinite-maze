@@ -64,6 +64,6 @@ const engagement = (() => {
       sent.add(stage);
       send({stage,visitor,visit});
     },
-    activity(token,kind) { if (token) send({token,kind,event:random(16)}); }
+    activity(token,kind,level) { if (token) send({token,kind,level,event:random(16)}); }
   };
 })();

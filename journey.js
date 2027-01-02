@@ -169,6 +169,11 @@ const Journey=(()=>{
     return {stop(){cancelAnimationFrame(frame)},refresh(){if(active===2) paint(map,j,2,1,heat)}};
   }
 
+  function shareText(place,level,url) {
+    const suffix=place%100>=11 && place%100<=13?'th':({1:'st',2:'nd',3:'rd'}[place%10]??'th');
+    return `I was the ${place}${suffix} explorer to finish level ${level} of Infinite Maze!\n\nSee my journey → ${url}`;
+  }
+
   function show(j,auto,expand) {
     const {rows,routes,heat,fallback}=results(j);
     const routeScore=routes.find(row=>row.me)?.score;
@@ -186,7 +191,10 @@ const Journey=(()=>{
       <div class="score"><strong>${j.score??routeScore}%</strong> ${j.score==null?'Final route':'Full walk'} efficiency</div>
       <p class="note">${j.score==null?'Only the final route was saved for this walk.':'Every detour is a chance to see more of the maze.'}</p>
       <button class="continue" autofocus>Continue to level ${j.level+1} →</button>
-      <button class="share">Share your journey</button>
+      <div class="copy-box">
+        <textarea readonly rows="5" spellcheck="false" aria-label="Journey text to share"></textarea>
+        <button class="share">Copy text</button>
+      </div>
       <div role="status"></div>
       <div class="board"><h3>Level ${j.level} leaderboard</h3>
         <div class="ranking"><button>Full walk</button><button>Final route</button></div>
@@ -249,49 +257,61 @@ const Journey=(()=>{
         film.refresh();
       }).catch(()=>{find('.legend').textContent='Completed routes only'});
     }
-    let link;
-    const share=find('.share');
+    const share=find('.share'),box=find('textarea');
+    // Compare commit order, including offline finishers and excluding any later
+    // finishes received in the same sync response. Local play pauses on finish.
+    const revision=game.active.walks[j.level-1]?.revision;
+    const place=game.players.filter(p=>online
+      ? p.walks?.[j.level-1]?.revision<=revision : p.completed.length>=j.level).length;
+    const replayId=btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(12))))
+      .replaceAll('+','-').replaceAll('/','_');
+    function preview(url) {
+      box.value=shareText(place,j.level,url);
+      box.style.height='auto';
+      box.style.height=box.scrollHeight+'px';
+    }
+    preview(new URL('/journey/?id='+replayId,location.href).href);
+    let pending;
+    function prepare() {
+      return pending??=Promise.resolve(heatReady).then(async()=>{
+        const data={...card(j,heat),replayId};
+        const url=await (online?online.share(data):publish('/sync',data));
+        preview(url);
+        return box.value;
+      }).catch(error=>{pending=null;throw error});
+    }
     list.addEventListener('wheel',pause);
     list.addEventListener('touchstart',pause,{passive:true});
+    box.onfocus=pause;
+    box.oncopy=()=>prepare().catch(()=>{status.textContent='Link unavailable. Try Copy text again.'});
     share.onclick=async()=>{
       pause();share.disabled=true;
+      online?.activity('copy_text',j.level);
       status.textContent='Preparing your journey…';
       try {
-        // Start the clipboard operation during the tap, including on Safari.
-        const ready=Promise.resolve(heatReady).then(()=>{
-          if(stopped) throw Error('Closed');
-          return link??(online?online.share(card(j,heat)):publish('/sync',card(j,heat)));
-        });
-        const plain=url=>'See my journey → '+url;
-        const rich=url=>{
-          const a=document.createElement('a');
-          a.href=url;a.textContent='See my journey';
-          return a.outerHTML;
-        };
+        const ready=prepare();
+        // Safari needs the clipboard call itself to happen during the click.
         let copied=false;
         if(window.ClipboardItem && navigator.clipboard?.write) {
-          const item={};
-          for(const [type,format] of [['text/plain',plain],['text/html',rich]]) {
-            item[type]=ready.then(url=>new Blob([format(url)],{type}));
-            item[type].catch(()=>{});
-          }
+          const blob=ready.then(text=>new Blob([text],{type:'text/plain'}));
+          blob.catch(()=>{});
           try {
-            await navigator.clipboard.write([new ClipboardItem(item)]);
+            await navigator.clipboard.write([new ClipboardItem({'text/plain':blob})]);
             copied=true;
           } catch {}
         }
-        link=await ready;
+        const text=await ready;
         if(stopped) return;
         try {
-          if(!copied) await navigator.clipboard.writeText(plain(link));
+          if(!copied) await navigator.clipboard.writeText(text);
           status.textContent='Copied. Paste into your post.';
         } catch {
-          const area=document.createElement('textarea');
-          area.readOnly=true;area.value=plain(link);status.replaceChildren(area);area.select();
+          box.focus();box.select();
+          status.textContent='Text selected. Use Copy to put it on your clipboard.';
         }
       } catch {status.textContent='Couldn’t create the journey link. Try again.'}
       finally {share.disabled=false}
     };
   }
-  return {capture,show,publish,restore,player};
+  return {capture,show,publish,restore,player,shareText};
 })();
