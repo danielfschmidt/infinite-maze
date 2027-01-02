@@ -9,8 +9,8 @@ const mime={html:'text/html',css:'text/css',js:'text/javascript',svg:'image/svg+
 createServer(async(req,res)=>{
   const url=new URL(req.url,origin);
   try {
-    if(url.pathname==='/sync' && req.method==='POST') {
-      const response=await serve(new Request(url,{method:'POST',headers:req.headers,body:req,duplex:'half'}));
+    if(url.pathname==='/sync') {
+      const response=await serve(new Request(url,{method:req.method,headers:req.headers,body:req.method==='POST'?req:undefined,duplex:'half'}));
       res.writeHead(response.status,Object.fromEntries(response.headers));
       res.end(await response.text());
       return;

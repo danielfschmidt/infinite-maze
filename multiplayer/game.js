@@ -26,6 +26,13 @@ let pinch=null;
 let held=null,lastKey=0,dirty=true,pendingKey=null,returnPreview=null;
 let saveTimer,noticeTimer,keepOldSave=false;
 let openingPulse,lastLight=0;
+let portrait, reviewing=false;
+function endExpansion() {
+  const resumeWalk=transition?.resumeWalk;
+  transition=null;
+  fit();
+  if(resumeWalk) walk.toggle(true);
+}
 reduced.addEventListener('change',()=>dirty=true);
 
 function warn(text) {
@@ -270,6 +277,10 @@ function select(i) {
   keyboard=false;
   if(!game.active.auto) game.active.step=null;
   game.index=i;
+  portrait=null;
+  game.onGoal=p=>{
+    if(p===game.active) portrait=Journey.capture(game,p,shape);
+  };
   openingPulse=null;
   buildMap();
   current=game.active.trail.at(-1);
@@ -360,12 +371,23 @@ function finish(p,result,now) {
     keyboard=false;
     const old=shape,from=view;
     buildMap();
-    const start=performance.now();
-    transition={old,from,start,to:fitted(shape),origin:cells()[p.trail[0]],progress:0};
+    const resumeWalk=walk.active;
+    if(resumeWalk) walk.toggle(false);
+    const expand=()=>{
+      reviewing=false;
+      transition={old,from:resumeWalk?fitted(old):from,start:performance.now(),
+        to:fitted(shape),origin:cells()[p.trail[0]],progress:0,resumeWalk};
+      dirty=true;
+    };
     zoom=1;
     zoomButtons();
     historyForActive();
-    announce(name+' reached Goal '+result.level+' · Level '+(result.level+1)+' unlocked');
+    if(portrait?.level===result.level) {
+      menu();
+      reviewing=true;
+      Journey.show(portrait,p.auto,expand);
+      portrait=null;
+    } else expand();
   } else if(result.discovered && edge && edge.q.i<game.size(game.active)) {
     // A discovery can open a local wall without moving the camera or
     // interrupting a drag in progress. The outer rim stays out of view.
@@ -451,27 +473,29 @@ const walk=new Walk({
     if(!game.active.auto) game.active.step=null;
     dirty=true;
   },
-  blocked:()=>!game || !!openMenu || online?.blocked || !!transition || $('confirm')?.open
+  blocked:()=>reviewing || !game || !!openMenu || online?.blocked || !!transition || $('confirm')?.open
 });
 
 function tick(now) {
   if(online?.animate(now)) dirty=true;
+  if(reviewing) {requestAnimationFrame(tick);return}
   if(!$('confirm')?.open) {
     if(transition) {
       const t=transition;
       t.progress=ease(clamp((now-t.start)/(reduced.matches?80:1300),0,1));
       view={...mix(t.from,t.to,t.progress),s:t.from.s+(t.to.s-t.from.s)*t.progress};
-      if(t.progress>=1) {transition=null;fit()}
+      if(t.progress>=1) endExpansion();
       dirty=true;
     } else if(online) {
       if(!online.blocked) movePlayer(game.active,now);
     } else {
       for(const p of game.players) {
         movePlayer(p,now);
-        if(transition) break;
+        if(transition || reviewing) break;
       }
     }
   }
+  if(reviewing) {requestAnimationFrame(tick);return}
   if(walk.update(now)) dirty=true;
   if(openingPulse) {
     if(now-openingPulse.start>=2900) openingPulse=null;
@@ -552,7 +576,7 @@ function keyboardMove(d) {
   return Math.cos(closest.angle-d*Math.PI/4)>.46 ? closest.i : null;
 }
 window.addEventListener('keydown',e=>{
-  if(online?.blocked || pinch) return;
+  if(reviewing || online?.blocked || pinch) return;
   if(e.ctrlKey||e.metaKey||e.altKey||$('confirm')?.open) return;
   if(e.key==='Escape') {
     if(openMenu) {openMenu.focus();menu()}
@@ -973,4 +997,4 @@ else {
   select(game.index);
   requestAnimationFrame(tick);
 }
-window.addEventListener('resize',()=>{transition=null;layout()});
+window.addEventListener('resize',()=>{layout();if(transition) endExpansion()});

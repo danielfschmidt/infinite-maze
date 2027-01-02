@@ -7,7 +7,7 @@ import {handler as statsHandler} from './index.mjs';
 // statements and movement checks as the deployed function.
 export async function local(origin) {
   const db=new PGlite();
-  for(const file of ['play.sql','solutions.sql','motion.sql','schema.sql','engagement.sql'])
+  for(const file of ['play.sql','solutions.sql','motion.sql','journeys.sql','schema.sql','engagement.sql'])
     await db.exec(readFileSync(new URL(file,import.meta.url),'utf8'));
   function sql(parts,...values) {
     const query=parts.reduce((s,part,i)=>s+'$'+i+part);

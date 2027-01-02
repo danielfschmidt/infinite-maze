@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="multiplayer.css?gestures=1">
   <link rel="stylesheet" href="../walk.css">
   <link rel="stylesheet" href="vision.css">
+  <link rel="stylesheet" href="../journey.css?v=2">
 </head>
 <body>
   <header>
@@ -101,13 +102,14 @@
     <p>This replaces the shared maze and all local players’ progress in this browser.</p>
     <form method="dialog"><button value="cancel" autofocus>Cancel</button><button value="new">New maze</button></form>
   </dialog>
+  <script src="../journey.js?v=2"></script>
   <script src="../maze.js?shared=1"></script>
   <script src="../draw.js?walk=1"></script>
   <script src="../murals.js?v=1"></script>
   <script src="../walk-render.js?art=2"></script>
   <script src="vision.js"></script>
-  <script src="../walk.js"></script>
-  <script src="world.js?walk=1"></script>
-  <script src="game.js?walk=1"></script>
+  <script src="../walk.js?journey=2"></script>
+  <script src="world.js?journey=2"></script>
+  <script src="game.js?journey=2"></script>
 </body>
 </html>

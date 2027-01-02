@@ -2,6 +2,7 @@
 // rewinds are legal. The client never submits a level or a solution.
 import {createHash} from 'node:crypto';
 import {neon} from '@neondatabase/serverless';
+import {victory} from './image.mjs';
 import World from '../multiplayer/world.js';
 
 const seed=451205, aspect=1.32;
@@ -58,13 +59,13 @@ export function handler(connect,origin=site) {
     // Return only the caller's private trail. Public dots expire when a
     // browser stops checking in. The ladder survives disconnections.
     const from=Math.min(since,revision);
-    const [row]=await sql`SELECT p.id,p.seq,p.batch,p.solved,p.trail,p.explored,p.nickname,p.motion,
+    const [row]=await sql`SELECT p.id,p.seq,p.batch,p.solved,p.trail,p.explored,p.nickname,p.motion,p.steps,
       p.seen_at < now()-interval '8 seconds' AS heartbeat,
       (SELECT json_agg(json_build_object('id',id,'name',nickname,'solved',solved,
         'at',CASE WHEN seen_at > now()-interval '20 seconds' THEN trail->-1 END,
         'frame',seq,'motion',CASE WHEN seen_at > now()-interval '2 seconds' THEN motion END) ORDER BY id)
         FROM public.maze_players) AS roster,
-      (SELECT coalesce(json_agg(s ORDER BY revision),'[]') FROM public.maze_solutions s
+      (SELECT coalesce(json_agg(json_build_object('revision',revision,'player',player,'route',route,'level',level,'efficiency',efficiency,'recorded',passages IS NOT NULL) ORDER BY revision),'[]') FROM public.maze_solutions s
         WHERE revision > ${from}) AS events
       FROM public.maze_players p WHERE p.key_hash=${hash}`;
     if(!row) return fail(name===undefined?'Reload to join the maze.':'That name is taken. Try another.',409);
@@ -100,12 +101,12 @@ export function handler(connect,origin=site) {
     }
     const result={id:row.id,seq:row.seq,players:row.roster,events:row.events.slice(since-from)};
     if(name!==undefined) Object.assign(result,{seed,aspect});
-    const restore=()=>{result.state={trail:row.trail,explored:row.explored}};
+    const restore=()=>{result.steps=row.steps;result.state={trail:row.trail,explored:row.explored}};
     if(name!==undefined || seq!==row.seq) {
       restore();
       if(name===undefined && !(batch && batch===row.batch)) result.conflict=true;
     } else if(moves.length) {
-      const p={completed:{length:row.solved},trail:[...row.trail],
+      const p={steps:row.steps,completed:{length:row.solved},trail:[...row.trail],
         explored:new Set(row.explored),seen:new Set()};
       let solved=false;
       for(const to of moves) {
@@ -118,6 +119,7 @@ export function handler(connect,origin=site) {
         }
         if(to>=0) solved=world.step(p,to);
       }
+      const efficiency=solved?world.efficiency(p):null;
       const tip=p.trail.at(-1);
       const trail=JSON.stringify(solved?[tip]:p.trail);
       const explored=JSON.stringify(solved?[]:[...p.explored]);
@@ -126,18 +128,18 @@ export function handler(connect,origin=site) {
       // simultaneous finishes racing for revision N cannot both claim it.
       const written=solved ? await sql`WITH moved AS (
           UPDATE public.maze_players SET seq=seq+1,batch=${batch},solved=solved+1,
-            trail=${trail}::jsonb,explored='[]',motion=${motion}::jsonb,seen_at=now()
+            trail=${trail}::jsonb,steps=0,explored='[]',motion=${motion}::jsonb,seen_at=now()
           WHERE id=${row.id} AND seq=${seq} RETURNING id,solved)
-        INSERT INTO public.maze_solutions(revision,player,level,route)
-          SELECT ${end+1},id,solved,${JSON.stringify(p.trail)}::jsonb FROM moved RETURNING player`
+        INSERT INTO public.maze_solutions(revision,player,level,route,efficiency,passages)
+          SELECT ${end+1},id,solved,${JSON.stringify(p.trail)}::jsonb,${efficiency},${JSON.stringify([...p.explored])}::jsonb FROM moved RETURNING player`
         : await sql`UPDATE public.maze_players SET seq=seq+1,batch=${batch},seen_at=now(),
-            trail=${trail}::jsonb,explored=${explored}::jsonb,motion=${motion}::jsonb
+            trail=${trail}::jsonb,steps=${p.steps},explored=${explored}::jsonb,motion=${motion}::jsonb
           WHERE id=${row.id} AND seq=${seq} RETURNING id`;
       if(!written.length) return null;
       result.seq++;
       self.at=tip;
       if(solved) {
-        result.events.push({revision:end+1,player:row.id,level:++self.solved,route:p.trail});
+        result.events.push({revision:end+1,player:row.id,level:++self.solved,route:p.trail,efficiency,recorded:true});
         result.state={trail:[tip],explored:[]};
       }
     }
@@ -148,6 +150,16 @@ export function handler(connect,origin=site) {
   }
 
   return async request=>{
+    const url=new URL(request.url);
+    const image=url.searchParams.get('image');
+    if(request.method==='GET' && /^[a-f0-9]{20}\.svg$/.test(image)) {
+      if(!accept()) return fail('Busy',429);
+      const sql=connect();
+      const [row]=await sql`SELECT svg FROM public.maze_images WHERE id=${image.slice(0,20)}`;
+      return row?new Response(row.svg,{headers:{'Content-Type':'image/svg+xml',
+        'Cache-Control':'public,max-age=31536000,immutable','Content-Security-Policy':"default-src 'none'"}}):fail('Image unavailable',404);
+    }
+    const sharing=url.searchParams.has('share');
     if(request.headers.get('origin')!==origin) return fail('Wrong origin',403);
     if(request.method!=='POST'||request.headers.get('content-type')?.split(';')[0]!=='text/plain')
       return fail('Expected a text POST',400);
@@ -157,7 +169,7 @@ export function handler(connect,origin=site) {
       let size=0,body='';
       const decoder=new TextDecoder();
       for await(const chunk of request.body??[]) {
-        if((size+=chunk.length)>2048) return fail('Too large',413);
+        if((size+=chunk.length)>(sharing?1500000:2048)) return fail('Too large',413);
         body+=decoder.decode(chunk,{stream:true});
       }
       input=JSON.parse(body+decoder.decode());
@@ -165,6 +177,32 @@ export function handler(connect,origin=site) {
     } catch {return fail('Invalid request')}
     try {
       const sql=connect();
+      if(sharing) {
+        const card=victory(input);
+        if(!card) return fail('Invalid image');
+        let revision=null;
+        if(origin===site) {
+          if(typeof input.token!=='string') return fail('Sign in first',403);
+          const hash=createHash('sha256').update(input.token).digest('hex');
+          const [solution]=await sql`SELECT efficiency,revision FROM public.maze_solutions s
+            JOIN public.maze_players p ON p.id=s.player WHERE p.key_hash=${hash} AND s.level=${input.level}`;
+          if(!solution || solution.efficiency!==input.score) return fail('Unknown result',403);
+          revision=solution.revision;
+        }
+        await sql`INSERT INTO public.maze_images(id,svg,solution) VALUES (${card.id},${card.svg},${revision}) ON CONFLICT DO NOTHING`;
+        if(revision!=null) {
+          const [stored]=await sql`SELECT id FROM public.maze_images WHERE solution=${revision} OR id=${card.id} ORDER BY solution NULLS LAST LIMIT 1`;
+          if(stored) return reply({image:stored.id+'.svg'});
+        }
+        return reply({image:card.id+'.svg'});
+      }
+      if(input.heat) {
+        if(!Number.isSafeInteger(input.heat) || input.heat<1 || input.heat>2147483647) return fail('Invalid level');
+        const rows=await sql`SELECT edge::integer AS edge,count(*)::integer AS n
+          FROM public.maze_solutions, jsonb_array_elements_text(passages) AS edge
+          WHERE level=${input.heat} GROUP BY edge`;
+        return reply({heat:rows.map(r=>[r.edge,r.n])});
+      }
       if(input.ping) {
         await sql`SELECT id FROM public.maze_players,public.maze_solutions WHERE false`;
         return reply({ok:true});

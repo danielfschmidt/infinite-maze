@@ -136,6 +136,7 @@ const Online=(()=>{
       const p=game.players[index];
       const discovered=e.level>game.first.length;
       game.contribute(e.route);
+      (p.walks??=[])[e.level-1]={efficiency:e.efficiency,recorded:e.recorded,route:e.route};
       if(p===me) p.completed.push(e.route);
       else p.completed.length=e.level;
       if(discovered) game.expand(index,e.route);
@@ -147,6 +148,9 @@ const Online=(()=>{
     if(data.state && (joining || data.conflict || me.completed.length>oldLevel)) {
       me.trail=data.state.trail;
       me.explored=new Set(data.state.explored);
+      // A restored set of edges cannot tell us how often they were crossed.
+      me.steps=data.steps===undefined ? 0 : data.steps;
+      me.replay=[];
       me.seen=new Set(me.trail);
       // Resume the explorer with knowledge of this player's detours too.
       for(const edge of me.explored) {
@@ -268,7 +272,8 @@ const Online=(()=>{
       schedule(nextPoll);
     };
   }
-  return {start,animate,activity(kind){if(game) engagement.activity(token,kind)},get blocked(){return blocked()},
+  return {start,animate,heat:level=>request({heat:level}),
+    share:card=>Journey.publish(endpoint,{...card,token}),activity(kind){if(game) engagement.activity(token,kind)},get blocked(){return blocked()},
     move(to) {
       waiting=game.step(game.active,to);
       enqueue(to);

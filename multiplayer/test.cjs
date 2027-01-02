@@ -285,3 +285,29 @@ for(const [seed,aspect] of [[37,.58],[230,1.35],[423,2.4]]) {
   assert.deepEqual(World.load(w.save()).map.open,full.open);
 }
 console.log('Exploration, shared goals, boundaries, paths, shortcuts, private trails, shared solutions, save upgrade and reload passed.');
+
+// A loop-erased route can hide wandering. Count repeat crossings even
+// across a save, without changing the route shared with other players.
+{
+  const {runInNewContext}=require('node:vm');
+  const {readFileSync}=require('node:fs');
+  const Journey=runInNewContext(readFileSync(require.resolve('../journey.js'),'utf8')+';Journey',
+    {Maze,Path2D:class {moveTo(){} lineTo(){}}});
+  let w=new World(39,1.4);
+  const first=w.route(w.active)[0];
+  w.move(w.active,first);
+  w.move(w.active,w.start);
+  w=World.load(w.save());
+  let portrait;
+  w.onGoal=p=>{portrait=Journey.capture(w,p,{})};
+  solve(w,w.active);
+  assert.ok(portrait.score<100);
+  assert.equal(portrait.replay.length-1,portrait.visited.length+2);
+  assert.equal(portrait.shortest.length,portrait.route.length);
+  assert.equal(w.active.steps,0);
+  assert.equal(portrait.level,1);
+  solve(w,w.active);
+  assert.equal(portrait.score,100);
+  assert.equal(portrait.level,2);
+  assert.equal(portrait.replay.length,portrait.route.length);
+}

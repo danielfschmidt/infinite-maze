@@ -347,6 +347,6 @@ function Walk({read,move,takeOver,changeView,viewChanged,blocked,robot,robotDemo
     if(s.vision) vision.draw(s,pos,yaw,tilt,height);
     hud(s,sharedPaths);dirty=false;lastDraw=performance.now();
   }
-  return {get active(){return active},vision,update,draw,release,reset};
+  return {get active(){return active},vision,update,draw,release,reset,toggle};
 }
 if(typeof module!=='undefined') module.exports=walkStep;

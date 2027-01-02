@@ -6,7 +6,7 @@ const SharedWorld = (() => {
   const maze = typeof module !== 'undefined' ? require('../maze.js') : Maze;
 
   function newPlayer(start) {
-    return {trail:[start], completed:[], oneGoal:false, auto:false, mode:'solve',
+    return {trail:[start], steps:0, walks:[], replay:[], completed:[], oneGoal:false, auto:false, mode:'solve',
       seen:new Set([start]), explored:new Set(), queue:[], step:null, wait:0};
   }
 
@@ -185,6 +185,7 @@ const SharedWorld = (() => {
       const queue=[to], toward=new Map([[to,null]]);
       for(const id of queue) {
         if(solid.has(id)) {
+          p.replay?.push(-1-to);
           p.trail.length=p.trail.indexOf(id)+1;
           for(let i=toward.get(id);i!=null;i=toward.get(i)) p.trail.push(i);
           for(const i of p.trail) p.seen.add(i);
@@ -206,20 +207,32 @@ const SharedWorld = (() => {
       const from=p.trail.at(-1);
       if(to>=this.size(p) || !this.map.adj[from].includes(to)) throw Error('Closed passage');
       // Even if the explorer restarts its search, keep the private marks.
+      if(p.steps!=null) p.steps++;
+      p.replay?.push(to);
       p.explored.add(this.passage(from,to));
       p.seen.add(to);
       extend(p.trail,to);
-      return to===this.target(p);
+      if(to!==this.target(p)) return false;
+      this.onGoal?.(p);
+      return true;
+    }
+    efficiency(p) {
+      if(!p.steps) return null;
+      const best=maze.search(this.map.adj,p.trail[0],this.size(p)).d[this.target(p)];
+      return Math.min(100,Math.round(100*best/p.steps));
     }
     move(p,to) {
       if(!this.step(p,to)) return;
 
       const discovered=p.completed.length===this.first.length;
+      p.walks[p.completed.length]={efficiency:this.efficiency(p),passages:[...p.explored]};
+      p.replay=[];
       this.contribute(p.trail);
       p.completed.push(p.trail);
       p.trail=[to];
       p.seen=new Set([to]);
       p.explored.clear();
+      p.steps=0;
       p.queue=[];
       if(p.oneGoal) p.auto=false;
       if(discovered) this.expand(this.players.indexOf(p));
@@ -232,8 +245,8 @@ const SharedWorld = (() => {
         version:2,seed:this.seed,aspect:this.field.aspect,index:this.index,
         first:this.first,goals:this.goals,
         showTraffic:this.showTraffic,
-        players:this.players.map(({trail,completed,oneGoal,mode,seen,explored})=>({
-          trail,completed,oneGoal,mode,seen:[...seen],explored:[...explored]
+        players:this.players.map(({trail,completed,oneGoal,mode,steps,walks,replay,seen,explored})=>({
+          trail,completed,oneGoal,mode,steps,walks,replay,seen:[...seen],explored:[...explored]
         }))
       });
     }
@@ -244,8 +257,8 @@ const SharedWorld = (() => {
         throw Error('Invalid world');
       const world=new World(seed,aspect);
       world.index=index;
-      world.players=players.map(({trail,completed,oneGoal,mode,seen,explored})=>({
-        ...newPlayer(world.start),trail,completed,oneGoal,explored:new Set(explored),
+      world.players=players.map(({trail,completed,oneGoal,mode,steps,walks,replay,seen,explored})=>({
+        ...newPlayer(world.start),trail,completed,oneGoal,walks:walks??[],replay:replay??[],steps:steps??(explored.length?null:0),explored:new Set(explored),
         mode:mode==='explore'?'explore':'solve',seen:new Set(seen??trail)
       }));
       for(const pioneer of first) world.expand(pioneer);
