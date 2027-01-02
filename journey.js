@@ -13,11 +13,15 @@ const Journey=(()=>{
 
   // Old saves have the successful route but no record of the side trips.
   function results(j) {
-    const rows=[],heat=new Map(),fallback=new Map();
+    const rows=[],routes=[],heat=new Map(),fallback=new Map();
     const add=(map,id,n=1)=>map.set(id,(map.get(id)||0)+n);
     game.players.forEach((p,i)=>{
       const run=p.walks?.[j.level-1],route=run?.route??p.completed[j.level-1];
       if(!run && !route) return;
+      if(route?.length>1) {
+        const best=run?.best??(j.shortest.length-1);
+        routes.push({name:playerName(i),me:p===game.active,score:Math.round(100*best/(route.length-1))});
+      }
       if(run?.efficiency!=null) {
         rows.push({name:playerName(i),score:run.efficiency,me:p===game.active});
         if(p===game.active) j.score=run.efficiency;
@@ -29,13 +33,18 @@ const Journey=(()=>{
         if(!run?.recorded) for(const id of ids) add(heat,id);
       }
     });
+    rankRows(rows);
+    rankRows(routes);
+    return {rows,routes,heat,fallback};
+  }
+
+  function rankRows(rows) {
     rows.sort((a,b)=>b.score-a.score);
     let rank=0;
     rows.forEach((row,i)=>{
       if(row.score!==rows[i-1]?.score) rank=i+1;
       row.rank=rank;
     });
-    return {rows,heat,fallback};
   }
 
   function paint(canvas,j,stage,t,heat) {
@@ -108,7 +117,8 @@ const Journey=(()=>{
   }
 
   function show(j,auto,expand) {
-    const {rows,heat,fallback}=results(j);
+    const {rows,routes,heat,fallback}=results(j);
+    const routeScore=routes.find(row=>row.me)?.score;
     const dialog=document.createElement('dialog');
     dialog.id='journey';dialog.setAttribute('aria-labelledby','victory');
     dialog.innerHTML=`
@@ -120,29 +130,43 @@ const Journey=(()=>{
         </div>
         <div class="legend" hidden>Fewer explorers <i></i> More explorers</div>
       </section>
-      <div class="score"><strong>${j.score==null?'—':j.score+'%'}</strong> Efficiency</div>
-      <p class="note">${j.score==null?'Distance unavailable for this saved walk.':'Every detour is a chance to see more of the maze.'}</p>
+      <div class="score"><strong>${j.score??routeScore}%</strong> ${j.score==null?'Final route':'Full walk'} efficiency</div>
+      <p class="note">${j.score==null?'Only the final route was saved for this walk.':'Every detour is a chance to see more of the maze.'}</p>
       <button class="share">Share your victory</button>
       <div role="status"></div>
-      <div class="board"><h3>Level ${j.level} leaderboard</h3><ol></ol></div>
+      <div class="board"><h3>Level ${j.level} leaderboard</h3>
+        <div class="ranking"><button>Full walk</button><button>Final route</button></div>
+        <ol aria-label="Rankings"></ol><small></small></div>
       <button class="continue" autofocus>Continue to level ${j.level+1} →</button>
       ${auto?'<button class="stay"></button>':''}`;
     const find=s=>dialog.querySelector(s),map=find('canvas'),status=find('[role=status]');
     const buttons=[...dialog.querySelectorAll('.stages button')];
     const list=find('ol');
-    for(const row of rows) {
-      const li=document.createElement('li');
-      if(row.me) li.className='me';
-      for(const label of [row.rank,row.me?'You':row.name,row.score+'%']) {
-        const span=document.createElement('span');span.textContent=label;li.append(span);
+    const [full,final]=dialog.querySelectorAll('.ranking button');
+    function board(byRoute) {
+      full.setAttribute('aria-pressed',String(!byRoute));
+      final.setAttribute('aria-pressed',String(byRoute));
+      list.replaceChildren();
+      for(const row of byRoute?routes:rows) {
+        const li=document.createElement('li');
+        if(row.me) li.className='me';
+        for(const label of [row.rank,row.me?'You':row.name,row.score+'%']) {
+          const span=document.createElement('span');span.textContent=label;li.append(span);
+        }
+        list.append(li);
       }
-      list.append(li);
+      find('.board small').textContent=byRoute
+        ? 'All finishers · excludes backtracking and side trips'
+        : 'Includes detours · only walks with recorded steps';
+      const me=list.querySelector('.me');
+      list.scrollTop=me?Math.max(0,me.offsetTop-list.clientHeight+me.offsetHeight):0;
     }
-    if(!rows.length) find('.board').hidden=true;
+    full.hidden=!rows.length;
+    full.onclick=()=>{pause();board(false)};
+    final.onclick=()=>{pause();board(true)};
     document.body.append(dialog);
     dialog.showModal();
-    const me=list.querySelector('.me');
-    if(me) list.scrollTop=Math.max(0,me.offsetTop-list.clientHeight+me.offsetHeight);
+    board(routes.length>rows.length);
     let frame,timer,seconds=15,active=0,stopped=false;
     function pause() {
       clearInterval(timer);find('.stay')?.remove();

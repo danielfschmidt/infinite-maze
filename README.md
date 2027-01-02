@@ -16,7 +16,7 @@ Run `node test/walk.cjs` to check collisions, passage traversal, goal changes an
 
 ## Level completion
 
-The shared game and local playtest replay your walk, trace a shortest route, then show how many finishers used each passage on this level. Select a stage to see it again. Earlier solutions contribute known routes only. Efficiency is the shortest distance at completion divided by steps walked, rounded to a percentage. Instant returns are excluded. Ties share a rank. The leaderboard omits runs without recorded distance.
+The shared game and local playtest replay your walk, trace a shortest route, then show how many finishers used each passage on this level. Select a stage to see it again. Earlier solutions contribute known routes only. Efficiency is the shortest distance at completion divided by steps walked, rounded to a percentage. Instant returns are excluded. Ties share a rank. The Full walk leaderboard includes only runs with recorded distance. Final route includes all finishers and compares the saved route after removing loops and detours. Online play reconstructs the shortest path at each finish before later shortcuts open.
 
 **Share your victory** creates a public SVG of your journey and copies a post containing the image URL and game link. Local image links work only on the machine running the temporary server, until it restarts. Use the local server for sharing. **Continue** reveals the expansion and returns 3D players to their walk. Automatic play continues after 15 seconds unless you choose **Stay here**, select a replay stage or share.
 

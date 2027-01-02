@@ -136,7 +136,9 @@ const Online=(()=>{
       const p=game.players[index];
       const discovered=e.level>game.first.length;
       game.contribute(e.route);
-      (p.walks??=[])[e.level-1]={efficiency:e.efficiency,recorded:e.recorded,route:e.route};
+      // Score the saved route before expansion can open new shortcuts.
+      const best=Maze.search(game.map.adj,e.route[0],game.sizes[e.level-1]).d[e.route.at(-1)];
+      (p.walks??=[])[e.level-1]={efficiency:e.efficiency,recorded:e.recorded,route:e.route,best};
       if(p===me) p.completed.push(e.route);
       else p.completed.length=e.level;
       if(discovered) game.expand(index,e.route);

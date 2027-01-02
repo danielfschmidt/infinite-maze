@@ -37,3 +37,8 @@
   #journey .board{margin:14px 0}
   #journey ol{max-height:88px}
 }
+
+#journey .ranking{display:flex;gap:4px;margin-bottom:5px}
+#journey .ranking button{border:none;color:#595b53;background:transparent;font-size:13px;padding:0 10px;height:29px}
+#journey .ranking [aria-pressed=true]{background:#e8e7e1;color:#242521}
+#journey .board small{display:block;font-size:12px;color:#64655e;line-height:1.35;margin-top:6px}
