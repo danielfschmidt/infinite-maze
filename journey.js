@@ -6,7 +6,7 @@ const Journey=(()=>{
     const replay=p.steps!=null && p.replay.filter(i=>i>=0).length===p.steps
       ? [start,...p.replay] : route;
     const {cells,edges}=game.field;
-    return {level:p.completed.length+1,shape,route,replay,shortest,
+    return {level:p.completed.length+1,shape,route,replay,shortest,size:game.size(p),open:new Set(shape.open),
       score:game.efficiency(p),visited:[...p.explored],cells,edges};
   }
 
@@ -97,23 +97,76 @@ const Journey=(()=>{
     c.restore();
   }
 
-  function card(j) {
-    const {shape,cells}=j,s=Math.min(1080/shape.w,840/shape.h);
-    const point=p=>[Math.round(600+(p.x-shape.x)*s),Math.round(640+(p.y-shape.y)*s)];
-    const lines=[[],[]];
-    for(const id of j.visited) {
+  // Record the same curves the game paints, at hundredth-cell precision.
+  function card(j,heat) {
+    const {level,score,route,replay,shortest,shape}=j;
+    const walls=[],points=[],lines=[],visited=new Set(j.visited);
+    const pack=x=>Math.round(x*100);
+    let x,y;
+    Art.walls(game.field,{adj:{length:j.size},open:j.open},[],{
+      moveTo(a,b){x=a;y=b},
+      lineTo(a,b){this.quadraticCurveTo((x+a)/2,(y+b)/2,a,b)},
+      quadraticCurveTo(a,b,c,d){
+        walls.push(pack(x),pack(y),pack(a),pack(b),pack(c),pack(d));
+        x=c;y=d;
+      }
+    });
+    for(let i=0;i<j.size;i++) points.push(pack(j.cells[i].x),pack(j.cells[i].y));
+    for(const id of new Set([...j.visited,...heat.keys()])) {
       const {p,q}=j.edges[id];
-      lines[0].push(...point(p),...point(q));
+      lines.push(p.i,q.i,heat.get(id)||0,Number(visited.has(id)));
     }
-    for(let i=1;i<j.route.length;i++) lines[1].push(...point(cells[j.route[i-1]]),...point(cells[j.route[i]]));
-    return {level:j.level,score:j.score,lines};
+    const bounds=[shape.x,shape.y,shape.w,shape.h].map(pack);
+    return {level,score,bounds,walls,points,lines,route,replay,shortest};
+  }
+  function restore({level,score,bounds,walls,points,lines,route,replay,shortest}) {
+    const [x,y,w,h]=bounds.map(v=>v/100),path=new Path2D();
+    const cells=[],edges=[],heat=new Map(),visited=[];
+    for(let i=0;i<walls.length;i+=6) {
+      path.moveTo(walls[i]/100,walls[i+1]/100);
+      path.quadraticCurveTo(walls[i+2]/100,walls[i+3]/100,walls[i+4]/100,walls[i+5]/100);
+    }
+    for(let i=0;i<points.length;i+=2) cells.push({x:points[i]/100,y:points[i+1]/100});
+    for(let i=0;i<lines.length;i+=4) {
+      const id=edges.push({p:cells[lines[i]],q:cells[lines[i+1]]})-1;
+      if(lines[i+2]) heat.set(id,lines[i+2]);
+      if(lines[i+3]) visited.push(id);
+    }
+    return {level,score,shape:{x,y,w,h,path},cells,edges,heat,visited,route,replay,shortest};
   }
   async function publish(endpoint,data) {
     const url=new URL(endpoint,location.href);
-    const response=await fetch(url+'?share',{method:'POST',body:JSON.stringify(data),
-      credentials:'omit',signal:AbortSignal.timeout(12000)});
-    if(!response.ok) throw Error('Image unavailable');
-    return url+'?image='+(await response.json()).image;
+    const response=await fetch(url+'?replay',{method:'POST',body:JSON.stringify(data),
+      credentials:'omit',signal:AbortSignal.timeout(20000)});
+    if(!response.ok) throw Error('Journey unavailable');
+    const {id}=await response.json();
+    if(!/^[A-Za-z0-9_-]{16}$/.test(id)) throw Error('Invalid journey');
+    return new URL('/journey/?id='+id,location.origin).href;
+  }
+
+  function player(root,j,heat,pause=()=>{}) {
+    const map=root.querySelector('canvas'),buttons=[...root.querySelectorAll('.stages button')];
+    const legend=root.querySelector('.legend');
+    const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+    let active=0,frame;
+    function play(stage,sequence=false) {
+      cancelAnimationFrame(frame);
+      active=stage;
+      buttons.forEach((btn,i)=>btn.setAttribute('aria-pressed',String(i===stage)));
+      legend.hidden=stage!==2;
+      map.setAttribute('aria-label',buttons[stage].textContent);
+      const start=performance.now(),duration=[2600,1800,550][stage];
+      function animate(now) {
+        const elapsed=now-start,t=reduced.matches?1:Math.max(0,Math.min(1,elapsed/duration));
+        paint(map,j,stage,t,heat);
+        if(sequence && stage<2 && elapsed>=duration+850) play(stage+1,true);
+        else if(t<1 || sequence && stage<2) frame=requestAnimationFrame(animate);
+      }
+      animate(start);
+    }
+    buttons.forEach((btn,i)=>btn.onclick=()=>{pause();play(i)});
+    play(0,!reduced.matches);
+    return {stop(){cancelAnimationFrame(frame)},refresh(){if(active===2) paint(map,j,2,1,heat)}};
   }
 
   function show(j,auto,expand) {
@@ -132,15 +185,14 @@ const Journey=(()=>{
       </section>
       <div class="score"><strong>${j.score??routeScore}%</strong> ${j.score==null?'Final route':'Full walk'} efficiency</div>
       <p class="note">${j.score==null?'Only the final route was saved for this walk.':'Every detour is a chance to see more of the maze.'}</p>
-      <button class="share">Share your victory</button>
+      <button class="continue" autofocus>Continue to level ${j.level+1} →</button>
+      <button class="share">Share your journey</button>
       <div role="status"></div>
       <div class="board"><h3>Level ${j.level} leaderboard</h3>
         <div class="ranking"><button>Full walk</button><button>Final route</button></div>
         <ol aria-label="Rankings"></ol><small></small></div>
-      <button class="continue" autofocus>Continue to level ${j.level+1} →</button>
       ${auto?'<button class="stay"></button>':''}`;
-    const find=s=>dialog.querySelector(s),map=find('canvas'),status=find('[role=status]');
-    const buttons=[...dialog.querySelectorAll('.stages button')];
+    const find=s=>dialog.querySelector(s),status=find('[role=status]');
     const list=find('ol');
     const [full,final]=dialog.querySelectorAll('.ranking button');
     function board(byRoute) {
@@ -167,30 +219,15 @@ const Journey=(()=>{
     document.body.append(dialog);
     dialog.showModal();
     board(routes.length>rows.length);
-    let frame,timer,seconds=15,active=0,stopped=false;
+    let timer,seconds=15,stopped=false;
     function pause() {
       clearInterval(timer);find('.stay')?.remove();
     }
     function next() {
-      stopped=true;pause();cancelAnimationFrame(frame);
+      stopped=true;pause();film.stop();
       dialog.close();dialog.remove();expand();
     }
-    function play(stage,sequence=false) {
-      cancelAnimationFrame(frame);
-      active=stage;
-      buttons.forEach((btn,i)=>btn.setAttribute('aria-pressed',String(i===stage)));
-      find('.legend').hidden=stage!==2;
-      map.setAttribute('aria-label',buttons[stage].textContent);
-      const start=performance.now(),duration=[2600,1800,550][stage];
-      function animate(now) {
-        const elapsed=now-start,t=reduced.matches?1:clamp(elapsed/duration,0,1);
-        paint(map,j,stage,t,heat);
-        if(sequence && stage<2 && elapsed>=duration+850) play(stage+1,true);
-        else if(t<1 || sequence && stage<2) frame=requestAnimationFrame(animate);
-      }
-      animate(start);
-    }
-    buttons.forEach((btn,i)=>btn.onclick=()=>{pause();play(i)});
+    const film=player(dialog,j,heat,pause);
     dialog.oncancel=e=>{e.preventDefault();pause()};
     find('.continue').onclick=next;
     if(auto) {
@@ -199,21 +236,20 @@ const Journey=(()=>{
       stay.onclick=pause;update();
       timer=setInterval(()=>{if(!document.hidden && --seconds<=0) next();else update()},1000);
     }
+    let heatReady;
     if(online) {
       const legacy=new Map(heat);
       heat.clear();
       for(const entry of fallback) heat.set(...entry);
-      online.heat(j.level).then(data=>{
+      heatReady=online.heat(j.level).then(data=>{
         if(stopped) return;
         heat.clear();
         for(const entry of legacy) heat.set(...entry);
         for(const [id,n] of data.heat) heat.set(id,(heat.get(id)||0)+n);
-        if(active===2) paint(map,j,2,1,heat);
+        film.refresh();
       }).catch(()=>{find('.legend').textContent='Completed routes only'});
     }
-    play(0,true);
-
-    let image;
+    let link;
     const share=find('.share');
     list.addEventListener('wheel',pause);
     list.addEventListener('touchstart',pause,{passive:true});
@@ -221,18 +257,41 @@ const Journey=(()=>{
       pause();share.disabled=true;
       status.textContent='Preparing your journey…';
       try {
-        image??=await (online?online.share(card(j)):publish('/sync',card(j)));
-        const text=`I finished level ${j.level} of Infinite Maze${j.score==null?'':' with '+j.score+'% efficiency'}!\n\nMy route → ${image}\nFind yours → https://infinite-maze.danielfschmidt.com/`;
+        // Start the clipboard operation during the tap, including on Safari.
+        const ready=Promise.resolve(heatReady).then(()=>{
+          if(stopped) throw Error('Closed');
+          return link??(online?online.share(card(j,heat)):publish('/sync',card(j,heat)));
+        });
+        const plain=url=>'See my journey → '+url;
+        const rich=url=>{
+          const a=document.createElement('a');
+          a.href=url;a.textContent='See my journey';
+          return a.outerHTML;
+        };
+        let copied=false;
+        if(window.ClipboardItem && navigator.clipboard?.write) {
+          const item={};
+          for(const [type,format] of [['text/plain',plain],['text/html',rich]]) {
+            item[type]=ready.then(url=>new Blob([format(url)],{type}));
+            item[type].catch(()=>{});
+          }
+          try {
+            await navigator.clipboard.write([new ClipboardItem(item)]);
+            copied=true;
+          } catch {}
+        }
+        link=await ready;
+        if(stopped) return;
         try {
-          await navigator.clipboard.writeText(text);
+          if(!copied) await navigator.clipboard.writeText(plain(link));
           status.textContent='Copied. Paste into your post.';
         } catch {
           const area=document.createElement('textarea');
-          area.readOnly=true;area.value=text;status.replaceChildren(area);area.select();
+          area.readOnly=true;area.value=plain(link);status.replaceChildren(area);area.select();
         }
-      } catch {status.textContent='Couldn’t create the image link. Try again.'}
+      } catch {status.textContent='Couldn’t create the journey link. Try again.'}
       finally {share.disabled=false}
     };
   }
-  return {capture,show,publish};
+  return {capture,show,publish,restore,player};
 })();

@@ -2,6 +2,7 @@
 // rewinds are legal. The client never submits a level or a solution.
 import {createHash} from 'node:crypto';
 import {neon} from '@neondatabase/serverless';
+import {saveReplay} from './replay.mjs';
 import {victory} from './image.mjs';
 import World from '../multiplayer/world.js';
 
@@ -159,6 +160,7 @@ export function handler(connect,origin=site) {
       return row?new Response(row.svg,{headers:{'Content-Type':'image/svg+xml',
         'Cache-Control':'public,max-age=31536000,immutable','Content-Security-Policy':"default-src 'none'"}}):fail('Image unavailable',404);
     }
+    const replay=url.searchParams.has('replay');
     const sharing=url.searchParams.has('share');
     if(request.headers.get('origin')!==origin) return fail('Wrong origin',403);
     if(request.method!=='POST'||request.headers.get('content-type')?.split(';')[0]!=='text/plain')
@@ -169,7 +171,7 @@ export function handler(connect,origin=site) {
       let size=0,body='';
       const decoder=new TextDecoder();
       for await(const chunk of request.body??[]) {
-        if((size+=chunk.length)>(sharing?1500000:2048)) return fail('Too large',413);
+        if((size+=chunk.length)>(replay?4000000:sharing?1500000:2048)) return fail('Too large',413);
         body+=decoder.decode(chunk,{stream:true});
       }
       input=JSON.parse(body+decoder.decode());
@@ -177,6 +179,12 @@ export function handler(connect,origin=site) {
     } catch {return fail('Invalid request')}
     try {
       const sql=connect();
+      if(replay) return await saveReplay(sql,input,origin===site,reply,fail);
+      if(input.journey) {
+        if(typeof input.journey!=='string'||!/^[A-Za-z0-9_-]{16}$/.test(input.journey)) return fail('Invalid link');
+        const [row]=await sql`SELECT snapshot FROM public.maze_replays WHERE id=${input.journey}`;
+        return row?reply(row.snapshot):fail('Journey unavailable',404);
+      }
       if(sharing) {
         const card=victory(input);
         if(!card) return fail('Invalid image');

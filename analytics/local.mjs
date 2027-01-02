@@ -24,7 +24,7 @@ createServer(async(req,res)=>{
       return;
     }
     const path=url.pathname.replace(/\/$/,'/index.html');
-    if(!/^\/(?:multiplayer\/|test\/|dashboard\/)?[\w-]+\.(?:html|css|js|svg|png)$/.test(path)) throw Error();
+    if(!/^\/(?:multiplayer\/|test\/|dashboard\/|journey\/)?[\w-]+\.(?:html|css|js|svg|png)$/.test(path)) throw Error();
     const contents=await readFile(new URL('..'+path,import.meta.url));
     res.writeHead(200,{'Content-Type':mime[path.split('.').at(-1)]+'; charset=utf-8'});
     res.end(contents);

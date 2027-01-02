@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import World from '../multiplayer/world.js';
 import {local} from './local-db.mjs';
-const origin='http://localhost';
+const origin='https://infinite-maze.danielfschmidt.com';
 const {serve,db,stats}=await local(origin);
 const post=(msg,source=origin)=>serve(new Request(origin,{method:'POST',headers:{origin:source},body:JSON.stringify(msg)}));
 const a='a'.repeat(64),b='b'.repeat(64),c='c'.repeat(64);
@@ -71,13 +71,27 @@ assert.ok(late.events.every(e=>!('passages' in e)));
 const {heat}=await send(a,{heat:1});
 assert.equal(heat.length,route.length);
 assert.ok(heat.every(([,n])=>n===2));
-const card={level:1,score:90,lines:[[],[10,20,30,40]]};
+const card={token:a,level:1,score:late.events.find(e=>e.player===first.id).efficiency,lines:[[],[10,20,30,40]]};
 const upload=data=>serve(new Request(origin+'/?share',{method:'POST',headers:{origin},body:JSON.stringify(data)}));
 assert.equal((await upload({...card,lines:[[],['<script>',1,2,3]]})).status,400);
 const {image}=await (await upload(card)).json();
 const picture=await serve(new Request(origin+'/?image='+image));
 assert.equal(picture.headers.get('Content-Type'),'image/svg+xml');
-assert.match(await picture.text(),/90% efficient/);
+assert.ok((await picture.text()).includes(card.score+'% efficient'));
+const share=data=>serve(new Request(origin+'/?replay',{method:'POST',headers:{origin},body:JSON.stringify(data)}));
+const path=[w.start,...route];
+const snapshot={level:1,score:card.score,bounds:[0,0,100,100],walls:[0,0,5,5,10,10],
+  points:w.field.cells.flatMap(p=>[Math.round(p.x*100),Math.round(p.y*100)]),
+  lines:[w.start,route[0],2,1],route:path,replay:path,shortest:path};
+assert.equal((await share(snapshot)).status,403);
+assert.equal((await share({...snapshot,token:c})).status,403);
+assert.equal((await share({...snapshot,token:a,route:[0]})).status,403);
+assert.equal((await share({...snapshot,token:a,lines:[-1,0,1,1]})).status,400);
+const {id}=await (await share({...snapshot,token:a})).json();
+assert.match(id,/^[A-Za-z0-9_-]{16}$/);
+assert.equal((await (await share({...snapshot,token:a})).json()).id,id);
+assert.deepEqual(await (await post({journey:id})).json(),snapshot);
+assert.equal((await post({journey:'missing'})).status,400);
 const engagement=(data)=>stats(new Request(origin+'/engagement',{method:'POST',headers:{origin},body:JSON.stringify(data)}));
 const visitor='e'.repeat(64),visit='f'.repeat(64);
 for(const stage of ['landing','maze','maze']) assert.equal((await engagement({visitor,visit,stage})).status,204);

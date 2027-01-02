@@ -18,7 +18,7 @@ Run `node test/walk.cjs` to check collisions, passage traversal, goal changes an
 
 The shared game and local playtest replay your walk, trace a shortest route, then show how many finishers used each passage on this level. Select a stage to see it again. Earlier solutions contribute known routes only. Efficiency is the shortest distance at completion divided by steps walked, rounded to a percentage. Instant returns are excluded. Ties share a rank. The Full walk leaderboard includes only runs with recorded distance. Final route includes all finishers and compares the saved route after removing loops and detours. Online play reconstructs the shortest path at each finish before later shortcuts open.
 
-**Share your victory** creates a public SVG of your journey and copies a post containing the image URL and game link. Local image links work only on the machine running the temporary server, until it restarts. Use the local server for sharing. **Continue** reveals the expansion and returns 3D players to their walk. Automatic play continues after 15 seconds unless you choose **Stay here**, select a replay stage or share.
+**Share your journey** copies one link to a public replay at `/journey/?id=…`. The snapshot includes the route, shortest path, maze and heatmap at sharing time. Visitors can watch without joining or choose **Explore on your own**. GitHub Pages uses a shared 1200 × 630 social preview. Local links work only on the machine running the temporary server until it restarts. **Continue** reveals the expansion and returns 3D players to their walk. Automatic play continues after 15 seconds unless you choose **Stay here**, select a replay stage or share.
 
 ## Shared multiplayer
 
@@ -34,7 +34,7 @@ Other players’ dots follow their actual moves between updates. The server keep
 
 The server accepts only adjacent steps and returns along your own explored passages. The first accepted completion at each level determines the next maze. All clients replay the ordered solutions to reproduce the geometry and gold. Moves are batched and retried, with a sequence number to prevent double counting. Unsent moves can be lost if you close the tab offline. The server validates the route but does not distinguish a human from a scripted player.
 
-For a disposable local server, run `npm install` and `npm run dev` in `analytics` and visit http://127.0.0.1:4180/. It uses in-memory Postgres and clears when the process stops. Run `npm run test:play` there to check permissions, retries and simultaneous finishes. For a fresh deployment, apply `play.sql`, `solutions.sql`, `motion.sql` and `journeys.sql` once in that order, run `npm run build:play`, and deploy `dist/play/index.mjs` to the Node 24 Neon Function `mazeplay`. Keep the seed and generator compatible with recorded solutions. GitHub Pages serves the frontend separately.
+For a disposable local server, run `npm install` and `npm run dev` in `analytics` and visit http://127.0.0.1:4180/. It uses in-memory Postgres and clears when the process stops. Run `npm run test:play` there to check permissions, retries and simultaneous finishes. For a fresh deployment, apply `play.sql`, `solutions.sql`, `motion.sql`, `journeys.sql` and `replays.sql` once in that order, run `npm run build:play`, and deploy `dist/play/index.mjs` to the Node 24 Neon Function `mazeplay`. Keep the seed and generator compatible with recorded solutions. GitHub Pages serves the frontend separately.
 
 ## Local multiplayer playtest
 

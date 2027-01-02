@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#faf9f5">
+  <meta name="robots" content="noindex">
+  <title>See my journey · Infinite Maze</title>
+  <meta name="description" content="Watch a journey through Infinite Maze, see the shortest route and discover where other explorers wandered.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Infinite Maze">
+  <meta property="og:title" content="See my journey through Infinite Maze">
+  <meta property="og:description" content="Follow my trail, see the shortest route and explore the paths we share.">
+  <meta property="og:image" content="https://infinite-maze.danielfschmidt.com/journey/preview.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:alt" content="A blue trail winds through a maze toward an orange bullseye.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="See my journey through Infinite Maze">
+  <meta name="twitter:description" content="Follow my trail and find your own way through the maze.">
+  <meta name="twitter:image" content="https://infinite-maze.danielfschmidt.com/journey/preview.png">
+  <meta name="twitter:image:alt" content="A blue trail winds through a maze toward an orange bullseye.">
+  <link rel="icon" href="/mark.svg">
+  <link rel="stylesheet" href="viewer.css">
+</head>
+<body>
+  <header><a class="brand" href="/"><img alt="" src="/mark.svg" width="34" height="34">Infinite Maze</a>
+    <a class="explore" href="/">Explore on your own →</a></header>
+  <main>
+    <h1 role="status">Opening the journey…</h1>
+    <section hidden>
+      <canvas width="2000" height="1440" aria-label="Journey through the maze"></canvas>
+      <div class="stages">
+        <button>Journey</button><button>Shortest route</button><button>Heatmap</button>
+      </div>
+      <div class="legend" hidden>Fewer explorers <i></i> More explorers</div>
+    </section>
+  </main>
+  <script src="/maze.js?shared=1"></script>
+  <script src="/draw.js?replay=1"></script>
+  <script src="/journey.js?v=4"></script>
+  <script src="viewer.js"></script>
+</body>
+</html>

@@ -63,7 +63,7 @@ const Art = (() => {
     });
     return {layers,passages:passages.keys()};
   }
-  function walls(field,maze,previousPassages=[]) {
+  function walls(field,maze,previousPassages=[],path=new Path2D()) {
     const graph=new Map(), middle=new Map();
     // Routes pass through the midpoint between neighboring sites. Keep
     // every newly closed wall anchored there, even if it is a short spur.
@@ -100,7 +100,7 @@ const Art = (() => {
       else if(neighbors.size===2) smooth.set(p,mix(p,mix(center.get(a),center.get(b)),.63));
       else smooth.set(p,p);
     }
-    const path=new Path2D(), fillets=new Path2D();
+    const fillets=new Path2D();
     let x1=Infinity,x2=-Infinity,y1=Infinity,y2=-Infinity;
     for(const [p,neighbors] of graph) {
       const v=smooth.get(p);
