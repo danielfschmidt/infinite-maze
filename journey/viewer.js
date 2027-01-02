@@ -9,8 +9,13 @@
     const response=await fetch(endpoint,{method:'POST',body:JSON.stringify({journey}),
       credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(18000)});
     if(!response.ok) throw Error();
-    const j=Journey.restore(await response.json());
-    title.textContent='Level '+j.level+' complete';
+    const data=await response.json();
+    const j=Journey.restore(data);
+    if(data.solver) {
+      const name=document.createElement('bdi');
+      name.textContent=data.solver;
+      title.replaceChildren(name,' solved Level '+j.level);
+    } else title.textContent='Level '+j.level+' complete';
     document.title=title.textContent+(j.score==null?'':' · '+j.score+'% efficiency')+' · Infinite Maze';
     if(j.score!=null) {
       const score=document.createElement('span');

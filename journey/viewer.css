@@ -20,6 +20,7 @@ main{
   gap:clamp(8px,1.6dvh,18px);padding:0 18px clamp(6px,1.5dvh,22px)
 }
 h1{margin:0;font:italic clamp(24px,min(3.2vw,4.6dvh),40px)/1.2 Georgia,serif;letter-spacing:-.035em;text-wrap:balance}
+h1 bdi{color:#285afa;overflow-wrap:anywhere}
 h1 span{white-space:nowrap}
 h1 span::before{content:"· "}
 section:not([hidden]){display:contents}
@@ -40,6 +41,8 @@ i{display:inline-block;width:clamp(60px,15vw,100px);height:6px;border-radius:8px
   main{padding-inline:8px;gap:12px}
   button{padding:11px 10px;font-size:12px}
   h1{font-size:clamp(21px,6vw,30px)}
+  h1 span{display:block;margin-top:5px;font:500 14px/1.4 -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:0;color:#585954}
+  h1 span::before{content:none}
 }
 @media(max-width:360px){.brand img{display:none}}
 @media(orientation:portrait){

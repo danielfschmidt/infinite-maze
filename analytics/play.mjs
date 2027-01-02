@@ -182,8 +182,10 @@ export function handler(connect,origin=site) {
       if(replay) return await saveReplay(sql,input,origin===site,reply,fail);
       if(input.journey) {
         if(typeof input.journey!=='string'||!/^[A-Za-z0-9_-]{16}$/.test(input.journey)) return fail('Invalid link');
-        const [row]=await sql`SELECT snapshot FROM public.maze_replays WHERE id=${input.journey}`;
-        return row?reply(row.snapshot):fail('Journey unavailable',404);
+        const [row]=await sql`SELECT r.snapshot,p.nickname FROM public.maze_replays r
+          LEFT JOIN public.maze_solutions s ON s.revision=r.solution
+          LEFT JOIN public.maze_players p ON p.id=s.player WHERE r.id=${input.journey}`;
+        return row?reply({...row.snapshot,solver:row.nickname}):fail('Journey unavailable',404);
       }
       if(sharing) {
         const card=victory(input);

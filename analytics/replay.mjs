@@ -20,7 +20,7 @@ export async function saveReplay(sql,input,production,reply,fail) {
   const data=snapshot(input);
   if(!data) return fail('Invalid journey');
   let revision=null;
-  if(production) {
+  if(production || input.token!==undefined) {
     if(typeof input.token!=='string') return fail('Sign in first',403);
     const hash=createHash('sha256').update(input.token).digest('hex');
     const [row]=await sql`SELECT revision,efficiency,route FROM public.maze_solutions s
